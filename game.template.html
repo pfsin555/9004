@@ -923,129 +923,7 @@ const assets = /* ASSETS */ [];
 /* codex.js */
 
   </script>
-  <script>// Procedural Web Audio Arcade SFX Engine for Hero Unit 9004
-const SFX = (() => {
-  let ctx = null;
-  let muted = false,master,bus,lastImpact=-1;
-
-  function ensure() {
-    if (muted) return null;
-    if (!ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) {
-        ctx = new AC({latencyHint:"interactive"});bus=ctx.createDynamicsCompressor();
-        bus.threshold.value=-18;bus.ratio.value=5;bus.attack.value=.002;bus.release.value=.14;
-        master=ctx.createGain();bus.connect(master).connect(ctx.destination);
-      }
-    }
-    if (ctx && ctx.state === 'suspended') ctx.resume();
-    return ctx;
-  }
-
-  function noiseBurst(duration, filterFreq, gainVal, q = 1.2, rise=0) {
-    const c = ensure();
-    if (!c) return;
-    const len = Math.floor(c.sampleRate * duration);
-    const buf = c.createBuffer(1, len, c.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    const src = c.createBufferSource();
-    src.buffer = buf;
-    const flt = c.createBiquadFilter();
-    flt.type = 'bandpass';
-    flt.frequency.value=filterFreq;flt.frequency.exponentialRampToValueAtTime(filterFreq*.24,c.currentTime+duration);
-    flt.Q.value = q;
-    const g = c.createGain();
-    g.gain.setValueAtTime(rise?0:gainVal,c.currentTime);
-    if(rise)g.gain.linearRampToValueAtTime(gainVal,c.currentTime+rise);
-    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
-    src.connect(flt).connect(g).connect(bus);
-    src.start();
-  }
-
-  function tone(freqStart, freqEnd, duration, type = 'sawtooth', gainVal = 0.14) {
-    const c = ensure();
-    if (!c) return;
-    const osc = c.createOscillator();
-    const g = c.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freqStart, c.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), c.currentTime + duration);
-    g.gain.setValueAtTime(gainVal, c.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
-    osc.connect(g).connect(bus);
-    osc.start();
-    osc.stop(c.currentTime + duration);
-  }
-
-  return {
-    unlock:ensure,
-    toggleMute() {
-      muted = !muted;
-      if(master)master.gain.setTargetAtTime(muted?0:1,ctx.currentTime,.005);
-      return muted;
-    },
-    swing(n,heavy,windup){
-      const rise=windup*.57,air=[5100,3050,1220,3950][n]*(.95+Math.random()*.1);
-      noiseBurst(rise+[.085,.15,.28,.13][n],air,heavy?.68:.51,[.66,.93,.55,1.65][n],rise);
-      noiseBurst(rise+.115,air*.32,.31,.72,rise*.53);
-    },
-    slash(pitch=1){noiseBurst(.15/pitch,2600*pitch,.39,.85,.012)},
-    heavySlash(){noiseBurst(.23,950,.54,.66,.026)},
-    pickup(){tone(1760,2330,.1,'sine',.075);noiseBurst(.08,4800,.12)},
-    step(){noiseBurst(.09,660,.095,.7);tone(106,52,.07,'sine',.06)},
-    hit(crit = false,heavy=false,pitch=1) {
-      const c=ensure();if(!c||c.currentTime-lastImpact<.025)return;
-      lastImpact=c.currentTime;
-      const weight=heavy||crit,edge=(.94+Math.random()*.12)*pitch;
-      tone(weight?162:209,weight?39:57,weight?.21:.107,'sine',weight?.52:.34);
-      noiseBurst(.043,4850*edge,.79,.57);
-      noiseBurst(weight?.16:.088,weight?780:1380,.57,.69);
-      tone(2310*edge,1980*edge,weight?.19:.079,'sine',weight?.105:.048);
-      if(crit)tone(3470,3230,.245,'sine',.077);
-    },
-    jump(){noiseBurst(.135,1370,.23,.83,.016)},
-    dash(){noiseBurst(.19,1840,.47,.65,.027)},
-    knifeThrow(){noiseBurst(.13,5400,.45,1.7,.008)},
-    explode(){
-      noiseBurst(.37,630,.78,.58);
-      tone(140,34,.29,'sine',.43);
-    },
-    shockwave(){
-      tone(190,42,.35,'sine',.42);
-      noiseBurst(.31,1070,.65,.8);
-    },
-    awakenCutin() {
-      tone(330, 880, 0.45, 'triangle', 0.18);
-      setTimeout(() => tone(554, 1108, 0.42, 'sine', 0.16), 90);
-      setTimeout(() => tone(659, 1318, 0.55, 'triangle', 0.18), 180);
-      noiseBurst(0.35, 1600, 0.18, 1.0);
-    },
-    swordRain() {
-      tone(900 + Math.random() * 500, 240, 0.11, 'sawtooth', 0.07);
-      noiseBurst(0.08, 1800, 0.09, 1.2);
-    },
-    giantSwordSlam() {
-      noiseBurst(0.55, 240, 0.36, 0.5);
-      tone(160, 28, 0.55, 'sawtooth', 0.25);
-      tone(520, 110, 0.4, 'triangle', 0.14);
-    },
-    playerHurt() {
-      tone(160, 75, 0.16, 'sawtooth', 0.18);
-      noiseBurst(0.12, 500, 0.2, 1.0);
-    },
-    roomClear() {
-      [523, 659, 784, 1046].forEach((f, idx) => {
-        setTimeout(() => tone(f, f * 1.02, 0.22, 'triangle', 0.14), idx * 85);
-      });
-    },
-    bossWarn() {
-      [0, 240].forEach(d => {
-        setTimeout(() => tone(150, 110, 0.2, 'sawtooth', 0.16), d);
-      });
-    },
-  };
-})();
+  <script>/* sound.js */
 </script>
   <script>// Unified Keyboard + Web Gamepad API + DNF Command Buffer
 class InputSystem {
@@ -2050,7 +1928,7 @@ const Art = (() => {
     // Hit-stop & SFX
     if (!isAwaken) {
       hitStop = Math.max(hitStop, heavy ? .074 : crit ? .044 : .024);
-      SFX.hit(crit,heavy,styles[mode()].pitch);
+      SFX.hit(crit,heavy,mode());
       triggerShake(heavy ? 6.5 : 2.8, heavy ? 0.15 : 0.08);
     }
 

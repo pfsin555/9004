@@ -1,13 +1,13 @@
 // First strike interval, lateral reach, and per-hit timing are in seconds / world pixels.
 // Each step is [pose, trail, damage, duration, windup, forward velocity, launch, knockback].
 const styles=[
- {name:'短刀',note:'近身五連刺',reach:99,width:42,lock:.15,pitch:1.42,
+ {name:'短刀',note:'近身五連刺',reach:99,width:42,lock:.15,
   moves:[[7,'thrust',38,.16,.033,132,0,38],[11,'cross',38,.16,.035,130,60,45],[9,'arc',46,.18,.04,145,95,50],[7,'thrust',49,.17,.04,125,130,45],[10,'upper',78,.26,.06,170,360,245]]},
- {name:'長劍',note:'四段交叉斬',reach:144,width:57,lock:.21,pitch:1.04,
+ {name:'長劍',note:'四段交叉斬',reach:144,width:57,lock:.21,
   moves:[[7,'thrust',56,.22,.05,98,0,76],[10,'upper',61,.23,.06,105,180,72],[11,'cross',74,.26,.065,112,140,86],[8,'down',109,.34,.088,168,290,270]]},
- {name:'大劍',note:'橫掃與破甲重劈',reach:169,width:81,lock:.37,pitch:.68,
+ {name:'大劍',note:'橫掃與破甲重劈',reach:169,width:81,lock:.37,
   moves:[[9,'arc',134,.43,.135,80,200,98],[8,'down',176,.54,.18,135,385,340]]},
- {name:'長槍',note:'遠距直刺與突進',reach:229,width:34,lock:.25,pitch:1.18,
+ {name:'長槍',note:'遠距直刺與突進',reach:229,width:34,lock:.25,
   moves:[[7,'thrust',70,.27,.063,64,0,90],[11,'thrust',75,.27,.06,70,80,102],[7,'thrust',112,.39,.10,258,180,400]]}
 ];
 function mode(){return gear.worn[0]===null ? gear.training : Math.floor(gear.worn[0]/3)}
