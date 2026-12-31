@@ -1,5 +1,9 @@
 # 9004 隊 · 異形化礦坑
 
+[直接開啟網頁版](https://pfsin555.github.io/9004/)
+
+每次推送到 `main`，GitHub Actions 會執行 `node build.cjs`，將成品作為 `index.html` 發佈到 GitHub Pages。請修改來源檔並同步提交建置後的 `9004.html`，讓離線版也保持最新。可在 Actions 的 Publish 9004 手動重新部署。
+
 下載 [9004.html](9004.html) 後用桌面版 Chrome 或 Edge 開啟。單檔內嵌圖片和音效，可以離線遊玩。
 
 ![礦坑木橋](previews/room1.png)
