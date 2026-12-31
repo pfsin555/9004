@@ -1,0 +1,2924 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>9004 隊 ｜ 異形化礦坑</title>
+  <style>* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:root {
+  --bg-void: #0b0a0e;
+  --panel-dark: rgba(16, 14, 20, 0.88);
+  --panel-border: #6e5a3a;
+  --gold: #f0c259;
+  --gold-bright: #ffe694;
+  --crimson: #c9332b;
+  --crimson-bright: #ff4d42;
+  --mana: #2f7de1;
+  --mana-bright: #66b3ff;
+  --awaken: #ff8c2b;
+  --text-main: #f3ece0;
+  --text-muted: #a69c8e;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-void);
+  color: var(--text-main);
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+#game-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #1d1518 0%, #09080b 80%);
+}
+
+#stage-wrap {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  max-width: 1280px;
+  max-height: 720px;
+  background: #100d12;
+  border: 2px solid #3c2f22;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(240, 194, 89, 0.15);
+  overflow: hidden;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: auto;
+}
+
+/* ── TOP HUD ───────────────────────────────────────────── */
+#hud-top {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 10;
+  gap: 10px;
+}
+
+.player-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(180deg, rgba(24, 19, 22, 0.92), rgba(12, 10, 14, 0.92));
+  border: 1.5px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 6px 10px 6px 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+  min-width: 286px;
+}
+
+.portrait-box {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--gold);
+  border-radius: 5px;
+  background: radial-gradient(circle at 50% 40%, #3a1f22, #120d10);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.portrait-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.unit-tag {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: rgba(140, 20, 20, 0.9);
+  color: #fff3d1;
+  font-size: 9px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.5px;
+  padding: 1px 0;
+}
+
+.bars-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.char-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.char-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--gold-bright);
+  letter-spacing: 0.4px;
+  text-shadow: 0 1px 3px #000;
+}
+
+.char-weapon {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.bar-track {
+  position: relative;
+  height: 11px;
+  background: #1a1518;
+  border: 1px solid #483b2c;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.bar-track.sm {
+  height: 8px;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.09s linear;
+}
+
+.bar-fill.hp {
+  background: linear-gradient(90deg, #8e1818, #e03c32 70%, #ff6859);
+}
+
+.bar-fill.mp {
+  background: linear-gradient(90deg, #16448c, #2f7de1 70%, #6eb8ff);
+}
+
+.bar-fill.awaken {
+  background: linear-gradient(90deg, #a83c0c, #f08a1d 65%, #ffe066);
+}
+
+.bar-fill.awaken.ready {
+  animation: pulseAwaken 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes pulseAwaken {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.45); }
+}
+
+.bar-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 5px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* ── TARGET / BOSS BAR ─────────────────────────────────── */
+#target-hud {
+  flex: 1;
+  max-width: 390px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+#target-hud.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.target-box {
+  width: 100%;
+  background: rgba(16, 12, 16, 0.9);
+  border: 1.5px solid #6b4c38;
+  border-radius: 5px;
+  padding: 5px 9px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+}
+
+.target-box.boss {
+  border-color: #d9462f;
+  background: linear-gradient(180deg, rgba(42, 14, 16, 0.94), rgba(16, 10, 14, 0.94));
+}
+
+.target-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.target-bars-count {
+  color: var(--gold-bright);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.target-hp-wrap {
+  position: relative;
+  height: 12px;
+  background: #140f12;
+  border: 1px solid #593e30;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.target-hp-under {
+  position: absolute;
+  inset: 0;
+}
+
+.target-hp-top {
+  position: relative;
+  height: 100%;
+  transition: width 0.08s linear;
+}
+
+/* ── MINIMAP (4 ROOMS) ─────────────────────────────────── */
+.right-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.minimap-card {
+  background: var(--panel-dark);
+  border: 1.5px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 6px 9px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+}
+
+.minimap-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 5px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.minimap-rooms {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mm-node {
+  width: 30px;
+  height: 22px;
+  border: 1.5px solid #524536;
+  border-radius: 3px;
+  background: #1b171f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #7c7268;
+}
+
+.mm-node.cleared {
+  background: #24332a;
+  border-color: #5ca874;
+  color: #a4f0bc;
+}
+
+.mm-node.current {
+  background: #3d2a16;
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  box-shadow: 0 0 8px rgba(240, 194, 89, 0.55);
+}
+
+.mm-node.boss-node {
+  border-color: #a1342c;
+  color: #ff7e75;
+}
+
+.mm-node.boss-node.current {
+  background: #4f1616;
+  border-color: #ff6257;
+  color: #fff;
+}
+
+.mm-link {
+  width: 8px;
+  height: 2px;
+  background: #524536;
+}
+
+.mm-link.open {
+  background: var(--gold);
+}
+
+.hud-actions {
+  display: flex;
+  gap: 5px;
+  pointer-events: auto;
+}
+
+.hud-btn {
+  background: rgba(20, 17, 24, 0.92);
+  border: 1px solid #6b583c;
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.hud-btn:hover {
+  background: #33271e;
+  border-color: var(--gold);
+}
+
+.ctrl-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: rgba(16, 14, 20, 0.88);
+  border: 1px solid #4d4337;
+  color: var(--text-muted);
+}
+
+.ctrl-badge.gamepad {
+  border-color: #4ea86d;
+  color: #9bf0b8;
+}
+
+/* ── COMBO & INPUT HISTORY ─────────────────────────────── */
+#combo-panel {
+  position: absolute;
+  right: 16px;
+  top: 116px;
+  text-align: right;
+  pointer-events: none;
+  z-index: 9;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+#combo-panel.active {
+  opacity: 1;
+}
+
+.combo-rank {
+  font-size: 38px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  color: var(--gold-bright);
+  text-shadow: 0 3px 0 #5a220c, 0 0 18px rgba(255, 165, 50, 0.7);
+}
+
+.combo-count {
+  font-size: 20px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 4px #000;
+}
+
+.combo-count span {
+  color: var(--awaken);
+  font-size: 26px;
+}
+
+#input-history {
+  position: absolute;
+  left: 12px;
+  top: 94px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  pointer-events: none;
+  z-index: 9;
+}
+
+.in-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(14, 12, 18, 0.72);
+  border-left: 2.5px solid var(--gold);
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f4ead6;
+  border-radius: 0 3px 3px 0;
+  width: fit-content;
+}
+
+.in-chip.skill {
+  border-left-color: #ff6b4a;
+  color: #ffd38c;
+}
+
+/* ── BOTTOM DNF SKILL BAR ──────────────────────────────── */
+#hud-bottom {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(180deg, rgba(24, 19, 23, 0.92), rgba(11, 9, 13, 0.95));
+  border: 1.5px solid var(--panel-border);
+  border-radius: 7px;
+  padding: 6px 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.75);
+  z-index: 10;
+}
+
+.skill-slot {
+  position: relative;
+  width: 78px;
+  height: 54px;
+  background: linear-gradient(180deg, #241e26, #141117);
+  border: 1.5px solid #594a36;
+  border-radius: 5px;
+  padding: 4px 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.08s, border-color 0.12s;
+}
+
+.skill-slot:hover {
+  border-color: var(--gold);
+  transform: translateY(-2px);
+}
+
+.skill-slot.awakening {
+  width: 96px;
+  border-color: #d97a26;
+  background: linear-gradient(180deg, #3c1f14, #1c0f0e);
+}
+
+.skill-slot.awakening.ready {
+  border-color: #ffe066;
+  box-shadow: 0 0 12px rgba(255, 168, 45, 0.65);
+}
+
+.skill-slot.on-cd {
+  opacity: 0.62;
+}
+
+.sk-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.sk-key {
+  background: #3a3026;
+  color: var(--gold-bright);
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+
+.sk-cmd {
+  color: #d8c8b0;
+  font-size: 9px;
+}
+
+.sk-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.15;
+  text-shadow: 0 1px 2px #000;
+}
+
+.sk-pad {
+  font-size: 8.5px;
+  color: #9bb8d8;
+}
+
+.sk-cd-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 6, 10, 0.76);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.skill-slot.on-cd .sk-cd-mask {
+  display: flex;
+}
+
+/* ── OVERLAYS (TITLE / MOVELIST / STAGE CLEAR) ─────────── */
+.overlay-modal {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 6, 11, 0.84);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+  padding: 20px;
+}
+
+.overlay-modal.open {
+  display: flex;
+}
+
+.modal-card {
+  width: min(760px, 94%);
+  max-height: 90%;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #1b161d, #110e14);
+  border: 2px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 20px 24px;
+  box-shadow: 0 16px 60px rgba(0, 0, 0, 0.9);
+}
+
+.modal-title {
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--gold-bright);
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+.modal-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.move-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.move-row {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid #3c3128;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.move-row.awaken {
+  grid-column: 1 / -1;
+  border-color: #c96d22;
+  background: linear-gradient(90deg, rgba(165, 58, 16, 0.28), rgba(40, 22, 16, 0.4));
+}
+
+.mv-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--gold-bright);
+  margin-bottom: 3px;
+}
+
+.mv-keys {
+  font-size: 11px;
+  color: #f3ece0;
+  margin-bottom: 2px;
+}
+
+.mv-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.primary-btn {
+  background: linear-gradient(180deg, #c9462b, #8f2218);
+  border: 1.5px solid #f0b159;
+  color: #fff8e8;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 9px 22px;
+  border-radius: 6px;
+  cursor: pointer;
+  letter-spacing: 0.8px;
+  box-shadow: 0 4px 16px rgba(201, 51, 43, 0.45);
+}
+
+.primary-btn:hover {
+  filter: brightness(1.14);
+}
+
+.secondary-btn {
+  background: #231d26;
+  border: 1.5px solid #6b583c;
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.clear-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+
+.stat-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid #4a3b2c;
+  border-radius: 6px;
+  padding: 10px;
+  text-align: center;
+}
+
+.stat-val {
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+
+.stat-lbl {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+/* theme.css */
+</style>
+</head>
+<body>
+  <div id="game-shell">
+    <div id="stage-wrap">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+      <!-- TOP HUD -->
+      <div id="hud-top">
+        <div class="player-card">
+          <div class="portrait-box">
+<img id="xylo-portrait" alt="劍士">
+            <div class="unit-tag">UNIT 9004</div>
+          </div>
+          <div class="bars-col">
+            <div class="char-header">
+              <span class="char-name">賽羅·佛魯巴茲</span>
+<span class="char-weapon">制式短刀</span>
+            </div>
+            <div class="bar-track">
+              <div id="hp-fill" class="bar-fill hp"></div>
+              <div class="bar-label"><span>HP</span><span id="hp-text">1000 / 1000</span></div>
+            </div>
+            <div class="bar-track sm">
+              <div id="mp-fill" class="bar-fill mp"></div>
+              <div class="bar-label"><span>MP</span><span id="mp-text">300 / 300</span></div>
+            </div>
+            <div class="bar-track sm">
+              <div id="awk-fill" class="bar-fill awaken ready"></div>
+              <div class="bar-label"><span>覺醒</span><span id="awk-text">READY! 泰奧莉塔</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="target-hud">
+          <div id="target-box" class="target-box">
+            <div class="target-head">
+              <span id="target-name">弗阿</span>
+              <span id="target-bars" class="target-bars-count">x1</span>
+            </div>
+            <div class="target-hp-wrap">
+              <div id="target-under" class="target-hp-under"></div>
+              <div id="target-top" class="target-hp-top"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="right-hud">
+          <div class="minimap-card">
+            <div class="minimap-title">
+              <span id="room-title">區域 1：懲罰前線入口</span>
+              <span>STAGE 1</span>
+            </div>
+            <div id="minimap-rooms" class="minimap-rooms"></div>
+          </div>
+          <div class="hud-actions">
+            <span id="ctrl-badge" class="ctrl-badge">⌨️ 鍵盤模式 (支援手把)</span>
+<button id="btn-bag" class="hud-btn">裝備 (I)</button><button id="btn-refill" class="hud-btn">充能 (T)</button>
+            <button id="btn-moves" class="hud-btn" title="快捷鍵 Tab / Start">📜 招式表 (Tab)</button>
+            <button id="btn-mute" class="hud-btn">🔊 音效</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LIVE INPUT HISTORY & COMBO -->
+      <div id="input-history"></div>
+      <div id="combo-panel">
+        <div id="combo-rank" class="combo-rank">S</div>
+        <div id="combo-count" class="combo-count"><span>12</span> HIT</div>
+      </div>
+
+      <!-- BOTTOM DNF SKILL BAR -->
+      <div id="hud-bottom">
+        <div id="sk-upper" class="skill-slot">
+          <div class="sk-top"><span class="sk-key">Z</span><span class="sk-cmd">直接按</span></div>
+          <div class="sk-name">挑空斬</div>
+          <div class="sk-pad">手把 Y/△</div>
+          <div class="sk-cd-mask"></div>
+        </div>
+        <div id="sk-knife" class="skill-slot">
+          <div class="sk-top"><span class="sk-key">A</span><span class="sk-cmd">→+Z</span></div>
+          <div class="sk-name">熱光飛刀</div>
+          <div class="sk-pad">RB / →+Y</div>
+          <div class="sk-cd-mask"></div>
+        </div>
+        <div id="sk-flurry" class="skill-slot">
+          <div class="sk-top"><span class="sk-key">S</span><span class="sk-cmd">→→+Z</span></div>
+          <div class="sk-name">瞬步亂舞</div>
+          <div class="sk-pad">RT / →→+Y</div>
+          <div class="sk-cd-mask"></div>
+        </div>
+        <div id="sk-quake" class="skill-slot">
+          <div class="sk-top"><span class="sk-key">D</span><span class="sk-cmd">↑+Z</span></div>
+          <div class="sk-name">震盪聖印</div>
+          <div class="sk-pad">LB / ↑+Y</div>
+          <div class="sk-cd-mask"></div>
+        </div>
+        <div id="sk-vortex" class="skill-slot">
+          <div class="sk-top"><span class="sk-key">F</span><span class="sk-cmd">↓→+Z</span></div>
+          <div class="sk-name">旋刃強襲</div>
+          <div class="sk-pad">LT / ↓→+Y</div>
+          <div class="sk-cd-mask"></div>
+        </div>
+        <div id="sk-awaken" class="skill-slot awakening ready">
+          <div class="sk-top"><span class="sk-key">Q</span><span class="sk-cmd">↑↓+Z</span></div>
+          <div class="sk-name">泰奧莉塔劍陣</div>
+          <div class="sk-pad">LB+RB / Select</div>
+          <div class="sk-cd-mask"></div>
+        </div>
+      </div>
+
+      <!-- TITLE OVERLAY -->
+<div id="title-modal" class="overlay-modal open">
+  <div class="cover">
+    <strong>第 9004 隊　 /　 刑務紀錄　 01</strong>
+    <h1>異形化礦坑</h1>
+    <p>穿越前線與魔瘴洞窟，討伐魔王現象十五號。</p>
+    <button id="btn-start" class="primary-btn">開始出擊　 ↵</button> <button id="codex-btn">人物與異形圖鑑</button>
+    <p class="keys">方向鍵 移動　 X 連斬　 C 跳躍　 Q 覺醒<br>Tab 招式表　 I 裝備　 靠近戰利品自動拾取</p>
+  </div>
+  <img id="hero" alt="">
+</div>
+<dialog id="archive"><div class="book"><header>刑務圖鑑<nav id="tabs"></nav><button id="back-title">返回　Esc</button></header>
+<main><nav id="entries"></nav><canvas id="plate" width="430" height="470"></canvas><article id="page-info"></article></main></div></dialog>
+<div id="bag" class="overlay-modal">
+ <div class="modal-card">
+  <button class="hud-btn" id="close-bag" style="float:right">返回　Esc</button>
+  <div class="modal-title">裝備與戰利品</div><canvas id="fitting" width="510" height="680"></canvas>
+  <div id="rack"></div><div id="weapon-info"></div><p id="stats"></p><div id="worn"></div>
+  <h3>背包　<small id="count"></small></h3>
+  <div id="items"></div><p id="status"></p>
+ </div>
+</div>
+
+      <!-- MOVELIST OVERLAY -->
+      <div id="movelist-modal" class="overlay-modal">
+        <div class="modal-card">
+          <div class="modal-title">賽羅·佛魯巴茲 — 指令招式表</div>
+          <div class="modal-sub">支援鍵盤與手把（Xbox / PS / Switch Pro），所有招式皆可用方向鍵+技能鍵搓出</div>
+          <div class="move-grid">
+            <div class="move-row">
+              <div class="mv-name">武器連段</div>
+              <div class="mv-keys">鍵盤：X 連按 ｜ 手把：X / □</div>
+              <div class="mv-desc">短刀五段、長劍四段、大劍兩段、長槍三段。按 I 換武器。</div>
+            </div>
+            <div class="move-row">
+              <div class="mv-name">前衝突襲斬</div>
+              <div class="mv-keys">鍵盤：→→ + X ｜ 手把：衝刺 + X / □</div>
+              <div class="mv-desc">高速貼地突進貫穿敵人。</div>
+            </div>
+            <div class="move-row">
+              <div class="mv-name">挑空斬（上挑）</div>
+              <div class="mv-keys">鍵盤：Z ｜ 手把：Y / △</div>
+              <div class="mv-desc">擊飛敵人後可接 C 跳躍追擊。首領浮空較低。</div>
+            </div>
+            <div class="move-row">
+              <div class="mv-name">熱光聖印・爆裂飛刀</div>
+              <div class="mv-keys">鍵盤：→ + Z 或 A ｜ 手把：→ + Y/△ 或 RB</div>
+              <div class="mv-desc">投擲三把充能熱光聖印的小刀，命中立即引發爆裂傷害。</div>
+            </div>
+            <div class="move-row">
+              <div class="mv-name">瞬步亂舞・處刑連刺</div>
+              <div class="mv-keys">鍵盤：→→ + Z 或 S ｜ 手把：→→ + Y/△ 或 RT</div>
+              <div class="mv-desc">化作殘影高速穿刺前方敵群，造成 6 段連斬（附帶無敵）。</div>
+            </div>
+            <div class="move-row">
+              <div class="mv-name">震盪聖印・破甲衝擊</div>
+              <div class="mv-keys">鍵盤：↑ + Z 或 D ｜ 手把：↑ + Y/△ 或 LB</div>
+              <div class="mv-desc">釋放震盪衝擊波，直接擊破敵人霸體並震飛周圍敵人。</div>
+            </div>
+            <div class="move-row">
+              <div class="mv-name">旋刃強襲・飛刀迴旋</div>
+              <div class="mv-keys">鍵盤：↓→ + Z 或 F ｜ 手把：↓→ + Y/△ 或 LT</div>
+              <div class="mv-desc">拋出高速旋轉的聖印飛刀漩渦，持續吸附並絞殺敵人。</div>
+            </div>
+            <div class="move-row">
+              <div class="mv-name">飛翔聖印跳躍 / 後跳閃避</div>
+              <div class="mv-keys">鍵盤：C(二段跳) / ↓+C 或 Shift ｜ 手把：A/× / B/○</div>
+              <div class="mv-desc">每次離地限攻擊一次，二段跳不重置。X 飛空斬，↓+X 俯衝墜斬。</div>
+            </div>
+            <div class="move-row awaken">
+              <div class="mv-name">🔥 覺醒技：泰奧莉塔・十二劍輪</div>
+              <div class="mv-keys">鍵盤：↑↓+Z / ↓→+Space / Q ｜ 手把：LB+RB / Select / R3</div>
+              <div class="mv-desc">十二柄聖劍落地成陣，賽羅聚攏陣內敵人，穿梭連斬後挑空收招。</div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button id="btn-close-moves" class="primary-btn">繼續戰鬥</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE CLEAR OVERLAY -->
+      <div id="clear-modal" class="overlay-modal">
+        <div class="modal-card">
+          <div class="modal-title">STAGE 1 CLEAR — 異形化礦坑 壓制完成！</div>
+          <div class="modal-sub">懲罰勇者9004隊・賽羅·佛魯巴茲 任務紀錄</div>
+          <div class="clear-stats">
+            <div class="stat-box">
+              <div id="clear-rank" class="stat-val">SSS</div>
+              <div class="stat-lbl">戰鬥評價</div>
+            </div>
+            <div class="stat-box">
+              <div id="clear-combo" class="stat-val">42 HIT</div>
+              <div class="stat-lbl">最高連擊</div>
+            </div>
+            <div class="stat-box">
+              <div id="clear-time" class="stat-val">38.4s</div>
+              <div class="stat-lbl">通關時間</div>
+            </div>
+          </div>
+<div id="rewards"></div><div class="modal-footer"><button class="hud-btn" id="clear-bag">查看裝備 (I)</button>
+            <button id="btn-replay" class="primary-btn">🔄 再戰第一關</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+const assets = /* ASSETS */ [];
+/* sprites.js */
+/* terrain.js */
+/* codex.js */
+
+  </script>
+  <script>// Procedural Web Audio Arcade SFX Engine for Hero Unit 9004
+const SFX = (() => {
+  let ctx = null;
+  let muted = false,bus,lastImpact=-1;
+
+  function ensure() {
+    if (muted) return null;
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        ctx = new AC();bus=ctx.createDynamicsCompressor();
+        bus.threshold.value=-18;bus.ratio.value=5;bus.attack.value=.002;bus.release.value=.14;
+        bus.connect(ctx.destination);
+      }
+    }
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  function noiseBurst(duration, filterFreq, gainVal, q = 1.2) {
+    const c = ensure();
+    if (!c) return;
+    const len = Math.floor(c.sampleRate * duration);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const flt = c.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.frequency.value=filterFreq;flt.frequency.exponentialRampToValueAtTime(filterFreq*.24,c.currentTime+duration);
+    flt.Q.value = q;
+    const g = c.createGain();
+    g.gain.setValueAtTime(gainVal, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
+    src.connect(flt).connect(g).connect(bus);
+    src.start();
+  }
+
+  function tone(freqStart, freqEnd, duration, type = 'sawtooth', gainVal = 0.14) {
+    const c = ensure();
+    if (!c) return;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, c.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), c.currentTime + duration);
+    g.gain.setValueAtTime(gainVal, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
+    osc.connect(g).connect(bus);
+    osc.start();
+    osc.stop(c.currentTime + duration);
+  }
+
+  return {
+    toggleMute() {
+      muted = !muted;
+      return muted;
+    },
+    slash(pitch = 1) {
+      noiseBurst(0.11, 1400 * pitch, 0.18, 0.9);
+      tone(520 * pitch, 140 * pitch, 0.09, 'triangle', 0.1);
+    },
+    heavySlash() {
+      noiseBurst(0.18, 900, 0.26, 0.7);
+      tone(280, 65, 0.16, 'sawtooth', 0.16);
+    },
+    pickup(){tone(1760,2330,.1,'sine',.075);noiseBurst(.08,4800,.12)},
+    step(){noiseBurst(.09,660,.095,.7);tone(106,52,.07,'sine',.06)},
+    hit(crit = false,heavy=false) {
+      const c=ensure();if(!c||c.currentTime-lastImpact<.025)return;
+      lastImpact=c.currentTime;
+      tone(heavy?180:260,36,heavy?.26:.145,'sine',heavy?.39:.23);
+      noiseBurst(.055,3700,.37,.68);
+      if(heavy||crit)tone(1720,1350,.25,'sine',.08);
+      noiseBurst(0.08, crit ? 2200 : 950, crit ? 0.25 : 0.18, 1.1);
+      tone(crit ? 680 : 190, crit ? 220 : 55, 0.1, crit ? 'square' : 'sawtooth', crit ? 0.15 : 0.14);
+    },
+    jump() {
+      tone(220, 560, 0.13, 'sine', 0.1);
+      noiseBurst(0.08, 1800, 0.08, 1.5);
+    },
+    dash() {
+      noiseBurst(0.12, 1100, 0.15, 0.8);
+      tone(320, 120, 0.1, 'triangle', 0.08);
+    },
+    knifeThrow() {
+      tone(1100, 380, 0.09, 'triangle', 0.11);
+      noiseBurst(0.07, 2600, 0.12, 2.0);
+    },
+    explode() {
+      noiseBurst(0.28, 320, 0.3, 0.6);
+      tone(140, 34, 0.26, 'sawtooth', 0.2);
+    },
+    shockwave() {
+      tone(190, 42, 0.3, 'sawtooth', 0.2);
+      noiseBurst(0.22, 520, 0.22, 0.8);
+    },
+    awakenCutin() {
+      tone(330, 880, 0.45, 'triangle', 0.18);
+      setTimeout(() => tone(554, 1108, 0.42, 'sine', 0.16), 90);
+      setTimeout(() => tone(659, 1318, 0.55, 'triangle', 0.18), 180);
+      noiseBurst(0.35, 1600, 0.18, 1.0);
+    },
+    swordRain() {
+      tone(900 + Math.random() * 500, 240, 0.11, 'sawtooth', 0.07);
+      noiseBurst(0.08, 1800, 0.09, 1.2);
+    },
+    giantSwordSlam() {
+      noiseBurst(0.55, 240, 0.36, 0.5);
+      tone(160, 28, 0.55, 'sawtooth', 0.25);
+      tone(520, 110, 0.4, 'triangle', 0.14);
+    },
+    playerHurt() {
+      tone(160, 75, 0.16, 'sawtooth', 0.18);
+      noiseBurst(0.12, 500, 0.2, 1.0);
+    },
+    roomClear() {
+      [523, 659, 784, 1046].forEach((f, idx) => {
+        setTimeout(() => tone(f, f * 1.02, 0.22, 'triangle', 0.14), idx * 85);
+      });
+    },
+    bossWarn() {
+      [0, 240].forEach(d => {
+        setTimeout(() => tone(150, 110, 0.2, 'sawtooth', 0.16), d);
+      });
+    },
+  };
+})();
+</script>
+  <script>// Unified Keyboard + Web Gamepad API + DNF Command Buffer
+class InputSystem {
+  constructor() {
+    this.keys = new Set();
+    this.pressed = new Set();
+    this.padButtons = new Array(18).fill(false);
+    this.prevPadButtons = new Array(18).fill(false);
+    this.padDir = { left: false, right: false, up: false, down: false };
+    this.prevPadDir = { left: false, right: false, up: false, down: false };
+    this.gamepadConnected = false;
+    this.gamepadName = '';
+
+    // Directional history for DNF command inputs (→→, ↓→, ↑↓, etc.)
+    this.dirHistory = []; // { dir: 'L'|'R'|'U'|'D', time: ms }
+    this.lastTapDir = null;
+    this.lastTapTime = 0;
+    this.runningDir = 0; // -1 left, 1 right, 0 none
+
+    // Visual feed for HUD
+    this.feed = []; // { text, isSkill, time }
+
+    this._bindEvents();
+  }
+
+  _bindEvents() {
+    const prevent = new Set([
+      'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+      'Space', 'Tab',
+    ]);
+    window.addEventListener('keydown', (e) => {
+      if(archive.open)return;
+      if (prevent.has(e.code)) e.preventDefault();
+      if (!this.keys.has(e.code)) {
+        this.keys.add(e.code);
+        this.pressed.add(e.code);
+        this._onKeyJustPressed(e.code);
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.pressed.clear();
+      this.runningDir = 0;
+    });
+    window.addEventListener('gamepadconnected', (e) => {
+      this.gamepadConnected = true;
+      this.gamepadName = e.gamepad.id || 'Gamepad';
+    });
+    window.addEventListener('gamepaddisconnected', () => {
+      this.gamepadConnected = false;
+      this.gamepadName = '';
+    });
+  }
+
+  _recordDir(dir) {
+    const now = performance.now();
+    // Double-tap dash detection
+    if ((dir === 'R' || dir === 'L') && this.lastTapDir === dir && now - this.lastTapTime < 260) {
+      this.runningDir = dir === 'R' ? 1 : -1;
+    }
+    this.lastTapDir = dir;
+    this.lastTapTime = now;
+
+    this.dirHistory.push({ dir, time: now });
+    if (this.dirHistory.length > 12) this.dirHistory.shift();
+  }
+
+  _onKeyJustPressed(code) {
+    if (code === 'ArrowRight') this._recordDir('R');
+    else if (code === 'ArrowLeft') this._recordDir('L');
+    else if (code === 'ArrowUp') this._recordDir('U');
+    else if (code === 'ArrowDown') this._recordDir('D');
+  }
+
+  pushFeed(text, isSkill = false) {
+    this.feed.unshift({ text, isSkill, time: performance.now() });
+    if (this.feed.length > 6) this.feed.pop();
+  }
+
+  pollGamepad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let gp = null;
+    for (let i = 0; i < pads.length; i++) {
+      if (pads[i] && pads[i].connected) {
+        gp = pads[i];
+        break;
+      }
+    }
+    this.gamepadConnected = !!gp;
+    this.prevPadButtons = this.padButtons.slice();
+    this.prevPadDir = { ...this.padDir };
+
+    if (!gp) {
+      this.padButtons.fill(false);
+      this.padDir = { left: false, right: false, up: false, down: false };
+      return;
+    }
+    this.gamepadName = gp.id;
+
+    for (let i = 0; i < Math.min(18, gp.buttons.length); i++) {
+      this.padButtons[i] = gp.buttons[i].pressed || gp.buttons[i].value > 0.45;
+    }
+
+    const ax = gp.axes[0] || 0;
+    const ay = gp.axes[1] || 0;
+    this.padDir = {
+      left: ax < -0.35 || this.padButtons[14],
+      right: ax > 0.35 || this.padButtons[15],
+      up: ay < -0.35 || this.padButtons[12],
+      down: ay > 0.35 || this.padButtons[13],
+    };
+
+    if (this.padDir.right && !this.prevPadDir.right) this._recordDir('R');
+    if (this.padDir.left && !this.prevPadDir.left) this._recordDir('L');
+    if (this.padDir.up && !this.prevPadDir.up) this._recordDir('U');
+    if (this.padDir.down && !this.prevPadDir.down) this._recordDir('D');
+  }
+
+  isKeyDown(code) { return this.keys.has(code); }
+  isKeyJust(code) { return this.pressed.has(code); }
+  isPadDown(idx) { return !!this.padButtons[idx]; }
+  isPadJust(idx) { return !!this.padButtons[idx] && !this.prevPadButtons[idx]; }
+
+  getMoveVector() {
+    let mx = 0, my = 0;
+    if (this.isKeyDown('ArrowLeft') || this.padDir.left) mx -= 1;
+    if (this.isKeyDown('ArrowRight') || this.padDir.right) mx += 1;
+    if (this.isKeyDown('ArrowUp') || this.padDir.up) my -= 1;
+    if (this.isKeyDown('ArrowDown') || this.padDir.down) my += 1;
+
+    // Release dash if horizontal input stops or reverses
+    if (this.runningDir !== 0 && mx !== this.runningDir) {
+      this.runningDir = 0;
+    }
+    return { mx, my };
+  }
+
+  isDashing() {
+    const { mx } = this.getMoveVector();
+    // Double-tap OR holding L3 (pad 10)
+    return (this.runningDir !== 0 && mx === this.runningDir) || (mx !== 0 && this.isPadDown(10));
+  }
+
+  // Check if recent directional sequence matches e.g. ['D', 'F'] where 'F' = facing dir
+  hasRecentSeq(seq, facing, windowMs = 460) {
+    const now = performance.now();
+    const fwd = facing >= 0 ? 'R' : 'L';
+    const bwd = facing >= 0 ? 'L' : 'R';
+    const recent = this.dirHistory.filter(h => now - h.time <= windowMs).map(h => h.dir);
+    let idx = recent.length - 1;
+    for (let s = seq.length - 1; s >= 0; s--) {
+      const want = seq[s] === 'F' ? fwd : seq[s] === 'B' ? bwd : seq[s];
+      let found = false;
+      while (idx >= 0) {
+        if (recent[idx] === want) {
+          found = true;
+          idx--;
+          break;
+        }
+        idx--;
+      }
+      if (!found) return false;
+    }
+    return true;
+  }
+
+  // Standard gamepad mapping:
+  // 0=A/Cross (Jump), 1=B/Circle (Backstep), 2=X/Square (Attack), 3=Y/Triangle (Skill Z)
+  // 4=LB (Skill3), 5=RB (Skill1), 6=LT (Skill4), 7=RT (Skill2)
+  // 8=Select (Awaken), 9=Start (MoveList), 11=R3 (Awaken)
+  getActions(facing) {
+    const { mx, my } = this.getMoveVector();
+    const fwdHeld = (facing >= 0 && mx > 0) || (facing < 0 && mx < 0);
+    const upHeld = my < 0;
+    const downHeld = my > 0;
+
+    const attack = this.isKeyJust('KeyX') || this.isPadJust(2);
+    const jump = this.isKeyJust('KeyC') || this.isPadJust(0);
+    const skillZ = this.isKeyJust('KeyZ') || this.isPadJust(3);
+    const backstepBtn = this.isKeyJust('ShiftLeft') || this.isKeyJust('ShiftRight') || this.isPadJust(1);
+    const spaceBtn = this.isKeyJust('Space');
+
+    // Quick hotkeys & shoulder buttons
+    const quickKnife = this.isKeyJust('KeyA') || this.isPadJust(5); // RB
+    const quickFlurry = this.isKeyJust('KeyS') || this.isPadJust(7); // RT
+    const quickQuake = this.isKeyJust('KeyD') || this.isPadJust(4); // LB
+    const quickVortex = this.isKeyJust('KeyF') || this.isPadJust(6); // LT
+    const quickAwaken =
+      this.isKeyJust('KeyQ') ||
+      this.isPadJust(8) ||
+      this.isPadJust(11) ||
+      ((this.isPadDown(4) && this.isPadJust(5)) || (this.isPadDown(5) && this.isPadJust(4))) ||
+      ((this.isPadDown(6) && this.isPadJust(7)) || (this.isPadDown(7) && this.isPadJust(6)));
+
+    const toggleMoves = this.isKeyJust('Tab') || this.isPadJust(9);
+    const refillDebug = this.isKeyJust('KeyT');
+
+    // Resolve DNF command inputs on Z / Space / C!
+    let command = null;
+
+    if (quickAwaken) {
+      command = { type: 'awaken', label: '覺醒・泰奧莉塔十二劍輪' };
+    } else if (spaceBtn && (this.hasRecentSeq(['D', 'F'], facing) || this.hasRecentSeq(['U', 'D'], facing))) {
+      command = { type: 'awaken', label: '↓→+Space 泰奧莉塔十二劍輪' };
+    } else if (skillZ) {
+      if (this.hasRecentSeq(['U', 'D'], facing, 520)) {
+        command = { type: 'awaken', label: '↑↓+Z 泰奧莉塔十二劍輪' };
+      } else if (this.hasRecentSeq(['D', 'F'], facing, 460)) {
+        command = { type: 'vortex', label: '↓→+Z 旋刃強襲' };
+      } else if (this.hasRecentSeq(['F', 'F'], facing, 420) || (this.isDashing() && fwdHeld)) {
+        command = { type: 'flurry', label: '→→+Z 瞬步亂舞' };
+      } else if (upHeld) {
+        command = { type: 'quake', label: '↑+Z 震盪聖印' };
+      } else if (fwdHeld) {
+        command = { type: 'knife', label: '→+Z 熱光聖印飛刀' };
+      } else {
+        command = { type: 'upper', label: 'Z 挑空斬' };
+      }
+    } else if (quickKnife) {
+      command = { type: 'knife', label: 'A/RB 熱光聖印飛刀' };
+    } else if (quickFlurry) {
+      command = { type: 'flurry', label: 'S/RT 瞬步亂舞' };
+    } else if (quickQuake) {
+      command = { type: 'quake', label: 'D/LB 震盪聖印' };
+    } else if (quickVortex) {
+      command = { type: 'vortex', label: 'F/LT 旋刃強襲' };
+    }
+
+    const backstep = backstepBtn || (jump && downHeld);
+
+    return {
+      mx, my,
+      fwdHeld, upHeld, downHeld,
+      dashing: this.isDashing(),
+      attack,
+      jump: jump && !downHeld,
+      backstep,
+      command,
+      toggleMoves,
+      refillDebug,
+    };
+  }
+
+  endFrame() {
+    this.pressed.clear();
+    const now = performance.now();
+    this.feed = this.feed.filter(f => now - f.time < 3200);
+  }
+}
+</script>
+  <script>// Procedural Hi-Bit Art Renderer (ASF codeart2d style) for:
+// - 4 Stage 1 Dungeon Rooms (懲罰前線入口 / 廢棄礦坑坑道 / 魔瘴結晶洞窟 / 魔王現象巢穴)
+// - Teoritta Awakening Cut-In & Floating Summon Sprite + Infinite Sword Array
+// - Stage 1 Demon Blight Enemies, Training Dummy, and Boss
+const Art = (() => {
+  // ── 4 STAGE 1 ROOM THEMES ─────────────────────────────────
+  const ROOM_THEMES = [
+    {
+      id: 0,
+      name: '區域 1：懲罰前線入口',
+      sub: 'PENAL FRONTLINE OUTPOST',
+      skyTop: '#160d14', skyBot: '#3b181c',
+      wallA: '#231e24', wallB: '#18141a',
+      floorA: '#322a28', floorB: '#251f1e',
+      accent: '#ff7b3b',
+      hasTorches: true,
+      hasRails: false,
+      hasCrystals: false,
+      isBoss: false,
+    },
+    {
+      id: 1,
+      name: '區域 2：廢棄礦坑坑道',
+      sub: 'ABANDONED MINE SHAFT',
+      skyTop: '#0e0c12', skyBot: '#21191a',
+      wallA: '#1d191e', wallB: '#120f14',
+      floorA: '#2b2421', floorB: '#1e1917',
+      accent: '#f0a23b',
+      hasTorches: true,
+      hasRails: true,
+      hasCrystals: false,
+      isBoss: false,
+    },
+    {
+      id: 2,
+      name: '區域 3：魔瘴結晶洞窟',
+      sub: 'DEMON BLIGHT CRYSTAL CAVERN',
+      skyTop: '#140a16', skyBot: '#331122',
+      wallA: '#1c1220', wallB: '#110b15',
+      floorA: '#291d28', floorB: '#1c131d',
+      accent: '#ff4268',
+      hasTorches: false,
+      hasRails: false,
+      hasCrystals: true,
+      isBoss: false,
+    },
+    {
+      id: 3,
+      name: '區域 4：魔王現象巢穴 [BOSS]',
+      sub: 'BLIGHT CORE SANCTUM',
+      skyTop: '#1d070c', skyBot: '#4a1019',
+      wallA: '#241118', wallB: '#14090e',
+      floorA: '#2d1c1e', floorB: '#1d1215',
+      accent: '#ff3838',
+      hasTorches: true,
+      hasRails: false,
+      hasCrystals: true,
+      isBoss: true,
+    },
+  ];
+
+  function drawRoomBackground(ctx, roomIndex, w, h, camX, time, roomCleared, hasPrev, hasNext) {
+    const t = ROOM_THEMES[roomIndex] || ROOM_THEMES[0];
+
+    ctx.drawImage(scenery,0,roomIndex*256+2,1536,251,-camX*.55,0,1460,312);
+    landscape(ctx,roomIndex,camX,time);
+    for(let n=1;n<=52;n++){
+      const x=(n*379+Math.sin(time+n)*22-camX*.8+1600)%1600;
+      const y=535-(n*97+time*(15+n%13))%530;
+      ctx.fillStyle=n%3?t.accent:'#ffe9ae';
+      ctx.fillRect(x,y,1+n%3,2+n%3);
+    }
+
+    if (hasPrev) {
+      drawPortalGate(ctx, 42 - camX, 415, true, false, time);
+    }
+    if (hasNext) {
+      drawPortalGate(ctx, 1558 - camX, 415, roomCleared, true, time);
+    }
+  }
+
+  function drawPortalGate(ctx, sx, sy, isOpen, isNext, time) {
+    ctx.save();
+    ctx.translate(sx, sy);
+    // Stone arch base on floor
+    ctx.fillStyle = isOpen ? 'rgba(80, 180, 255, 0.25)' : 'rgba(180, 45, 45, 0.2)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 34, 68, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isOpen) {
+      const pulse = 0.8 + Math.sin(time * 6) * 0.2;
+      const g = ctx.createRadialGradient(0, 0, 6, 0, 0, 56 * pulse);
+      g.addColorStop(0, 'rgba(255, 240, 170, 0.9)');
+      g.addColorStop(0.5, 'rgba(70, 175, 255, 0.55)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 44, 78, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isNext) {
+        const bounce = Math.sin(time * 7) * 6;
+        ctx.fillStyle = '#ffe680';
+        ctx.font = '900 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('GO ▶', -12 + bounce, -76);
+      }
+    } else {
+      ctx.strokeStyle = 'rgba(255, 70, 70, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 28, 60, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ── TEORITTA (泰奧莉塔) AWAKENING CUT-IN & FLOATING SPRITE ──
+  function drawTeorittaSprite(ctx, x, y, scale, time, alpha = 1) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y + Math.sin(time * 5) * 6);
+    ctx.scale(scale, scale);
+
+    ctx.shadowColor='#ffcd61'; ctx.shadowBlur=14;
+    ctx.drawImage(pair,836,0,836,941,-106,-112,214,241);
+
+    ctx.restore();
+  }
+
+  function drawAwakeningCutIn(ctx, w, h, progress, time) {
+    // progress: 0 -> 1 over ~0.75s
+    ctx.save();
+    ctx.fillStyle = `rgba(10, 4, 8, ${0.78 * Math.min(1, progress * 3)})`;
+    ctx.fillRect(0, 0, w, h);
+
+    // Diagonal golden-crimson speed band
+    const bandY = h * 0.44;
+    const slide = progress < 0.22 ? (1 - progress / 0.22) * 320 : 0;
+    ctx.save();
+    ctx.translate(0, bandY);
+    ctx.rotate(-0.07);
+    const bg = ctx.createLinearGradient(0, -110, w, 110);
+    bg.addColorStop(0, '#4a0c14');
+    bg.addColorStop(0.5, '#b83214');
+    bg.addColorStop(1, '#f0a629');
+    ctx.fillStyle = bg;
+    ctx.fillRect(-100, -108, w + 200, 216);
+
+    ctx.strokeStyle = '#ffe680';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-100, -108); ctx.lineTo(w + 100, -108);
+    ctx.moveTo(-100, 108); ctx.lineTo(w + 100, 108);
+    ctx.stroke();
+
+    // Speed lines
+    ctx.strokeStyle = 'rgba(255, 240, 180, 0.38)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 16; i++) {
+      const ly = -96 + i * 13;
+      const lx = ((time * 1800 + i * 137) % (w + 300)) - 200;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(lx + 180, ly);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Large Teoritta cut-in portrait on the left-center
+    drawTeorittaSprite(ctx, 290 - slide, bandY + 12, 2.35, time, 1);
+
+    // Dramatic DNF Awakening Typography
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffe894';
+    ctx.font = '900 18px "Noto Sans TC", sans-serif';
+    ctx.fillText('AWAKENING // 契約女神解放', 470 + slide * 0.4, bandY - 74);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#ff5a1f';
+    ctx.shadowBlur = 18;
+    ctx.font = '900 50px "Noto Sans TC", sans-serif';
+    ctx.fillText('泰奧莉塔・十二劍輪', 466 + slide * 0.4, bandY - 14);
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#ffd499';
+    ctx.font = '700 17px "Noto Sans TC", sans-serif';
+    ctx.fillText('「把敵人全數貫穿吧！之後可要好好誇獎我喔，賽羅！」', 470 + slide * 0.4, bandY + 22);
+    ctx.restore();
+  }
+
+  // ── STAGE 1 ENEMIES & TRAINING DUMMY ──────────────────────
+  function drawEnemy(ctx, e, camX, time) {
+    const sx = e.x - camX;
+    const sy = e.y - e.z;
+
+    // Ground shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    const shScale = Math.max(0.45, 1 - e.z / 260);
+    const shW = e.kind === 'boss' ? 78 : e.kind === 'miner' ? 40 : 28;
+    ctx.beginPath();
+    ctx.ellipse(sx, e.y, shW * shScale, shW * 0.3 * shScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if(e.state==='windup' && !e.spitting && e.kind!=='caster'){
+      const reach=e.isBoss?176:e.kind==='miner'?95:92;
+      ctx.fillStyle='rgba(255,48,20,.22)';
+      ctx.strokeStyle='#ff9667';
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.ellipse(sx,e.y,reach,52,0,0,Math.PI*2);
+      ctx.fill();ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    if(e.z>2 && e.state==='hurt')ctx.rotate(-e.facing*Math.min(.72,e.z/230));
+    if (e.facing < 0) ctx.scale(-1, 1);
+
+    // Hit flash / knockback tilt
+    if (e.hurtTimer > 0) {
+      ctx.rotate(-0.18);
+      ctx.filter = 'brightness(2.2)';
+    } else if (e.superArmor) {
+      ctx.shadowColor = '#ffaa22';
+      ctx.shadowBlur = 14;
+    }
+
+    const bob = e.state === 'walk' ? Math.abs(Math.sin(time * 9 + e.seed)) * 5 : Math.sin(time * 3 + e.seed) * 2;
+    ctx.translate(0, -bob);
+
+    if (e.kind === 'dummy') {
+      // 9004 Training Dummy
+      const wob = e.hurtTimer > 0 ? Math.sin(time * 60) * 0.16 : 0;
+      ctx.rotate(wob);
+      ctx.fillStyle='#211421';ctx.fillRect(-23,-8,46,9);
+      ctx.fillRect(-10,-107,20,104);
+      ctx.fillStyle='#774232';ctx.fillRect(-7,-106,10,97);
+      ctx.fillStyle='#b48558';ctx.fillRect(-7,-106,3,96);
+      for(const y of [-105,-99,-24,-18,-12]){
+        ctx.fillStyle='#38242a';ctx.fillRect(-12,y,24,6);
+        ctx.fillStyle='#d2a15c';ctx.fillRect(-11,y,19,2);
+      }
+      const rings=['#221721','#ca9052','#66402f','#ecc085','#48252b','#992837','#ecd2a2','#b22221','#ffdd84'];
+      rings.forEach((c,i)=>{
+        ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,-62,[36,34,32,29,27,25,18,11,4][i],0,Math.PI*2);ctx.fill();
+      });
+      for(let a=0;a<12;a++){
+        ctx.fillStyle='#ffe5aa';ctx.fillRect(Math.cos(a*Math.PI/6)*31-1,Math.sin(a*Math.PI/6)*31-63,3,3);
+      }
+    } else {
+      const key=e.state==='windup'?2:e.state==='attack'?3:e.state==='walk'&&Math.sin(time*13+e.seed)>0?1:0;
+      if(e.state==='dead')ctx.globalAlpha=Math.max(0,e.deadTimer/.55);
+      if(e.state==='attack')ctx.translate(12*Math.sin(e.stateTimer*8),0);
+      beast(ctx,e.kind,key);
+
+
+    }
+
+    ctx.restore();
+
+    // Small overhead HP bar for regular enemies
+    if (e.kind !== 'boss' && e.kind !== 'dummy' && e.hp < e.maxHp) {
+      const bw = 46;
+      const by = sy - ({miner:178,caster:156,faerie:139}[e.kind]);
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillRect(sx - bw / 2 - 1, by - 1, bw + 2, 7);
+      ctx.fillStyle = '#e03636';
+      ctx.fillRect(sx - bw / 2, by, bw * Math.max(0, e.hp / e.maxHp), 5);
+    }
+
+    // Windup telegraph exclamation
+    if (e.state === 'windup') {
+      ctx.save();
+      ctx.fillStyle = '#ffdd44';
+      ctx.font = '900 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('!', sx, sy - ({boss:285,miner:204,caster:168,faerie:148}[e.kind]));
+      ctx.restore();
+    }
+  }
+
+  return {
+    ROOM_THEMES,
+    drawRoomBackground,
+    drawTeorittaSprite,
+    drawAwakeningCutIn,
+
+    drawEnemy,
+  };
+})();
+</script>
+  <script>// 勇者9004隊 — DNF-Style 2.5D Action Engine (Xylo Forbartz + Teoritta Awakening)
+(() => {
+  const W = 1280, H = 720;
+  const ROOM_W = 1600;
+  const FLOOR_MIN_Y = 330;
+  const FLOOR_MAX_Y = 560;
+  const GRAVITY = 2150;
+
+  const FRAME = {
+    MASTER: 0, IDLE: 1, RUN1: 2, RUN2: 3, DASH: 4, JUMP: 5, GUARD: 6,
+    ATK1: 7, ATK2: 8, ATK3: 9, UPPER: 10, THROW: 11, AWAKEN: 12,
+  };
+
+  const fit=()=>{
+    const s=Math.min(innerWidth/1280,innerHeight/720);
+    document.querySelector('#stage-wrap').style.transform='scale('+s+')';
+    archive.style.zoom=s;
+  };
+  fit();window.addEventListener('resize',fit);
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  const input = new InputSystem();
+
+  // DOM HUD refs
+  const hpFill = document.getElementById('hp-fill');
+  const hpText = document.getElementById('hp-text');
+  const mpFill = document.getElementById('mp-fill');
+  const mpText = document.getElementById('mp-text');
+  const awkFill = document.getElementById('awk-fill');
+  const awkText = document.getElementById('awk-text');
+  const targetHud = document.getElementById('target-hud');
+  const targetBox = document.getElementById('target-box');
+  const targetName = document.getElementById('target-name');
+  const targetBars = document.getElementById('target-bars');
+  const targetUnder = document.getElementById('target-under');
+  const targetTop = document.getElementById('target-top');
+  const comboPanel = document.getElementById('combo-panel');
+  const comboRankEl = document.getElementById('combo-rank');
+  const comboCountEl = document.getElementById('combo-count');
+  const inputHistoryEl = document.getElementById('input-history');
+  const ctrlBadge = document.getElementById('ctrl-badge');
+  const roomTitleEl = document.getElementById('room-title');
+  const minimapEl = document.getElementById('minimap-rooms');
+  const moveModal = document.getElementById('movelist-modal');
+  const clearModal = document.getElementById('clear-modal');
+  const titleModal = document.getElementById('title-modal');
+
+  const SKILL_META = {
+    upper:  { cd: 1.8, mp: 8,  el: document.getElementById('sk-upper') },
+    knife:  { cd: 3.2, mp: 16, el: document.getElementById('sk-knife') },
+    flurry: { cd: 5.0, mp: 24, el: document.getElementById('sk-flurry') },
+    quake:  { cd: 6.0, mp: 22, el: document.getElementById('sk-quake') },
+    vortex: { cd: 7.0, mp: 28, el: document.getElementById('sk-vortex') },
+    awaken: { cd: 12.0, mp: 0, el: document.getElementById('sk-awaken') },
+  };
+
+  // Game state
+  let gameStarted = false;
+  let paused = false;
+  let stageCleared = false, clearDelay=0;
+  let time = 0;
+  let runStartTime = 0;
+  let hitStop = 0;
+  let shakeTime = 0;
+  let shakeMag = 0;
+  let bannerText = '';
+  let bannerSub = '';
+  let bannerTimer = 0;
+
+  let roomIndex = 0;
+  let rooms = [];
+  let camX = 0;
+
+  let combo = 0;
+  let maxCombo = 0;
+  let comboTimer = 0;
+  let totalKills = 0;
+  let lastTarget = null;
+  let targetFade = 0;
+
+  // VFX pools
+  let projectiles = [];
+  let slashes = [];
+  let particles = [];
+  let shockwaves = [];
+  let floatNums = [];
+  let afterimages = [];
+
+  // Awakening sequence state
+  let awakening={active:false};
+  // Player (賽羅·佛魯巴茲)
+  const player = {
+    x: 240, y: 440, z: 0,
+    vx: 0, vy: 0, vz: 0,
+    facing: 1,
+    hp: 1000, maxHp: 1000,
+    mp: 300, maxMp: 300,
+    awaken: 100, maxAwaken: 100,
+    state: 'idle', // idle, walk, dash, jump, attack, skill, backstep, hurt, awaken
+    stateTimer: 0,
+    animTimer: 0,
+    frame: FRAME.IDLE,
+    comboStep: 0,
+    comboQueued: false,
+    jumpsLeft: 2,
+    invuln: 0,
+    hitIds: new Set(),
+    activeHitbox: null,
+    cds: { upper: 0, knife: 0, flurry: 0, quake: 0, vortex: 0, awaken: 0 },
+    flurryHits: 0,
+  };
+/* combat.js */
+/* gear.js */
+/* effects.js */
+  function makeEnemy(kind, x, y) {
+    const defs = {
+      dummy:  { name: '9004訓練木樁', hp: 99999, bars: 1, speed: 0,   atk: 0,  w: 36, isBoss: false },
+      faerie: { name: '弗阿',   hp: 235,   bars: 1, speed: 182, atk: 42, w: 38, isBoss: false },
+      miner:  { name: '巨魔',     hp: 560,   bars: 2, speed: 105, atk: 72, w: 50, isBoss: false },
+      caster: { name: '諾卡',     hp: 350,   bars: 1, speed: 120, atk: 58, w: 38, isBoss: false },
+      boss:   { name: '魔王現象・十五號', hp: 3400, bars: 5, speed: 115, atk: 125, w: 135, isBoss: true },
+    };
+    const d = defs[kind];
+    return {
+      id: Math.random().toString(36).slice(2),
+      kind,
+      name: d.name,
+      isBoss: d.isBoss,
+      bars: d.bars,
+      x, y, z: 0,
+      vx: 0, vy: 0, vz: 0,
+      facing: -1,
+      hp: d.hp, maxHp: d.hp,
+      speed: d.speed,
+      atk: d.atk,
+      w: d.w,
+      state: 'idle', // idle, walk, windup, attack, hurt, dead
+      stateTimer: 0,
+      aiCd: 0.6 + Math.random() * 1.0,
+      hurtTimer: 0,
+      superArmor: false,
+      didHit: false,
+      seed: Math.random() * 10,
+      deadTimer: 0,
+    };
+  }
+
+  function buildStage1Rooms() {
+    rooms = [
+      {
+        cleared: false,
+        enemies: [
+          makeEnemy('dummy', 450, 385),
+          makeEnemy('faerie', 820, 415),
+          makeEnemy('faerie', 1020, 485),
+          makeEnemy('faerie', 1180, 395),
+        ],
+      },
+      {
+        cleared: false,
+        enemies: [
+          makeEnemy('faerie', 680, 390),
+          makeEnemy('miner', 900, 455),
+          makeEnemy('faerie', 1080, 505),
+          makeEnemy('miner', 1240, 410),
+          makeEnemy('faerie', 1360, 465),
+        ],
+      },
+      {
+        cleared: false,
+        enemies: [
+          makeEnemy('miner', 720, 440),
+          makeEnemy('faerie', 880, 380),
+          makeEnemy('caster', 1120, 390),
+          makeEnemy('miner', 1040, 505),
+          makeEnemy('caster', 1320, 485),
+          makeEnemy('faerie', 1240, 420),
+        ],
+      },
+      {
+        cleared: false,
+        enemies: [
+          makeEnemy('boss', 1080, 440),
+          makeEnemy('faerie', 860, 385),
+          makeEnemy('faerie', 920, 510),
+        ],
+      },
+    ];
+    rooms.forEach((room,i)=>room.enemies.forEach(e=>e.y=onPath(i,e.x,e.y)));
+  }
+
+  function resetRun() {
+    resetCombat();
+    input.feed=[];input.dirHistory=[];input.runningDir=0;
+    impacts.length=0;player.buffer=null;drops=[]; collected=[]; camX=0; paused=false; hitStop=0;
+    
+    buildStage1Rooms();
+    roomIndex = 0;
+    stageCleared = false;
+    combo = 0;
+    maxCombo = 0;
+    comboTimer = 0;
+    totalKills = 0;
+    lastTarget = null;
+    projectiles = [];
+    slashes = [];
+    particles = [];
+    shockwaves = [];
+    floatNums = [];
+    afterimages = [];
+    awakening.active = false;
+
+    player.x = 220;
+    player.y = 445;
+    player.z = 0;
+    player.vx = 0; player.vy = 0; player.vz = 0;
+    player.facing = 1;
+    player.hp = player.maxHp;
+    player.mp = player.maxMp;
+    player.awaken = player.maxAwaken;
+    player.state = 'idle';
+    player.stateTimer = 0;
+    player.frame = FRAME.IDLE;
+    player.jumpsLeft = 2;
+    player.invuln = 0;
+    Object.keys(player.cds).forEach(k => player.cds[k] = 0);
+
+    runStartTime=time; showBanner('異形化礦坑','第一區　懲罰前線入口',1.5);
+    clearModal.classList.remove('open');
+    renderMinimap();
+  }
+
+  function enterRoom(idx, fromLeft = true) {
+    resetCombat();
+    collect(true); roomIndex = idx; impacts.length=0;player.frame=FRAME.IDLE;
+    player.x = fromLeft ? 130 : ROOM_W - 140;
+    player.y = 430;
+    player.z = 0;
+    player.vx = 0; player.vy = 0; player.vz = 0;
+    player.facing = fromLeft ? 1 : -1;
+    player.state = 'idle';
+    projectiles = [];
+    slashes = [];
+    shockwaves = [];
+    afterimages = [];
+    lastTarget = null;
+
+    const t = Art.ROOM_THEMES[roomIndex];
+    if (t.isBoss && !rooms[roomIndex].cleared) {
+      SFX.bossWarn();
+      showBanner('WARNING // BOSS 出現', '魔王現象・十五號', 2.6);
+    } else {
+      showBanner(t.name, t.sub, 1.8);
+    }
+    renderMinimap();
+  }
+
+  function showBanner(title, sub, dur = 2.0) {
+    bannerText = title;
+    bannerSub = sub;
+    bannerTimer = dur;
+  }
+
+  function triggerShake(mag, dur) {
+    shakeMag = Math.max(shakeMag, mag);
+    shakeTime = Math.max(shakeTime, dur);
+  }
+
+  function spawnParticles(x, y, z, color, count = 10, speed = 260) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (0.35 + Math.random() * 0.85) * speed;
+      particles.push({
+        x, y, z,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp * 0.35,
+        vz: 80 + Math.random() * 240,
+        color,
+        size: 3 + Math.random() * 4.5,
+        life: 0.25 + Math.random() * 0.35,
+        maxLife: 0.6,
+      });
+    }
+  }
+
+  function addDamageNumber(x, y, z, dmg, crit = false, isAwaken = false) {
+    floatNums.push({
+      x: x + (isAwaken?((combo%5)-2)*33:(Math.random()-.5)*32),
+      y,
+      z: z + (isAwaken?126+(combo%3)*25:75+Math.random()*24),
+      text: Math.round(dmg).toString(),
+      crit,
+      isAwaken,
+      life: isAwaken?.38:.78,
+      maxLife: isAwaken?.38:.78,
+    });
+  }
+
+  function addAfterimage(color = 'rgba(220, 45, 55, 0.42)') {
+    afterimages.push({
+      x: player.x, y: player.y, z: player.z,
+      facing: player.facing,
+      frame: player.frame,
+      color,
+      life: 0.22,
+      maxLife: 0.22,
+    });
+  }
+
+  // ── COMBAT & SKILL TRIGGERS ───────────────────────────────
+  function triggerSkill(type, label) {
+    if(!available() || paused || !gameStarted || bag.classList.contains('open'))return;
+    const meta = SKILL_META[type];
+    if (!meta) return;
+    if (player.cds[type] > 0) return;
+    if (type === 'awaken') {
+      if (player.awaken < player.maxAwaken) {
+        input.pushFeed('覺醒能量不足！(按 T 可快速充滿)', false);
+        return;
+      }
+      if(player.z>0)player.airUsed=true;
+      player.lock=.38;startAwakening(label);
+      return;
+    }
+    if (player.mp < meta.mp) {
+      input.pushFeed('MP 不足！', false);
+      return;
+    }
+
+    if(player.z>0)player.airUsed=true;
+    player.lock=Math.max(.18,styles[mode()].lock);
+    player.attackStyle=null;player.attackPhase=null;
+    player.mp -= meta.mp;
+    player.cds[type] = meta.cd;
+    player.hitIds.clear();
+    player.comboStep = 0;player.startup=0;player.swing=null;
+    player.comboQueued = false;
+    input.pushFeed(label, true);
+
+    if (type === 'upper') {
+      // Z: 挑空斬 (DNF Launcher)
+      player.state = 'skill';
+      player.stateTimer=.285;
+      player.frame=FRAME.UPPER;
+      player.vx=player.facing*105;
+      player.vz=Math.min(player.vz,0);
+      player.attackStyle=mode();player.attackPhase='upper';player.startup=.055;
+      player.activeHitbox={rx:Math.max(126,styles[mode()].reach*.86),ry:64,dmg:88,kb:54,launch:865,heavy:true,launcher:true,until:.085};
+      player.swing={type:'upper',heavy:true,n:mode()};
+    } else if (type === 'knife') {
+      // →+Z / A: 熱光聖印・爆裂飛刀 (Zatte Finde)
+      player.state = 'skill';
+      player.stateTimer = 0.28;
+      player.frame = FRAME.THROW;
+      player.vx = -player.facing * 60;
+      player.activeHitbox = null; player.startup=0;player.swing=null;
+      SFX.knifeThrow();
+      const spreads = [-0.14, 0, 0.14];
+      spreads.forEach((ang, i) => {
+        projectiles.push({
+          owner: 'player',
+          kind: 'zatte_knife',
+          x: player.x + player.facing * 38,
+          y: player.y + (i - 1) * 14,
+          z: player.z + 64,
+          vx: player.facing * 760 * Math.cos(ang),
+          vy: Math.sin(ang) * 160,
+          vz: 0,
+          dmg: 81,
+          life: 0.95,
+          rot: player.facing > 0 ? ang : Math.PI - ang,
+        });
+      });
+    } else if (type === 'flurry') {
+      // →→+Z / S: 瞬步亂舞・處刑連刺
+      player.state = 'skill_flurry';
+      player.stateTimer = 0.48;
+      player.flurryHits = 0;
+      player.frame = FRAME.DASH;
+      player.vx = player.facing * 660;
+      player.invuln = 0.42;
+      player.activeHitbox = null; player.startup=0;player.swing=null;
+      SFX.dash();
+      addAfterimage('rgba(255, 80, 60, 0.65)');
+    } else if (type === 'quake') {
+      // ↑+Z / D: 震盪聖印・破甲衝擊
+      player.state = 'skill';
+      player.stateTimer = 0.4;
+      player.frame = FRAME.ATK3;
+      player.vx = 0;
+      player.activeHitbox = null; player.startup=0;player.swing=null;
+      SFX.shockwave();
+      triggerShake(9, 0.26);
+      shockwaves.push({ x: player.x + player.facing * 36, y: player.y, r: 20, maxR: 220, color: '#66d9ff', life: 0.32, maxLife: 0.32 });
+      const room = rooms[roomIndex];
+      room.enemies.forEach(e => {
+        if (e.state === 'dead') return;
+        const dx = e.x - (player.x + player.facing * 36);
+        const dy = (e.y - player.y) * 1.8;
+        if (Math.hypot(dx, dy) < 225) {
+          e.superArmor = false; // breaks armor!
+          hitEnemy(e, 164, Math.sign(dx || player.facing) * 240, 480, true);
+        }
+      });
+    } else if (type === 'vortex') {
+      // ↓→+Z / F: 旋刃強襲・飛刀迴旋
+      player.state = 'skill';
+      player.stateTimer = 0.34;
+      player.frame = FRAME.THROW;
+      player.vx = -player.facing * 50;
+      player.activeHitbox = null; player.startup=0;player.swing=null;
+      SFX.knifeThrow();
+      projectiles.push({
+        owner: 'player',
+        kind: 'vortex_blades',
+        x: player.x + player.facing * 60,
+        y: player.y,
+        z: player.z + 55,
+        vx: player.facing * 260,
+        vy: 0,
+        vz: 0,
+        dmg: 42,
+        tick: 0,
+        life: 1.55,
+        rot: 0,
+      });
+    }
+  }
+
+  // ── AWAKENING: 泰奧莉塔・十二劍輪 ───────────────────────
+/* awakening.js */
+  function hitEnemy(e, baseDmg, kbX, launchZ, heavy = false, isAwaken = false, launcher=false) {
+    if(e.state==='dead')return;
+    baseDmg *= 1 + bonus(0)/100;
+    const crit = isAwaken || Math.random() < .24 + bonus(2)/100;
+    const dmg = Math.round(baseDmg * (crit ? 1.45 : 1) * (0.94 + Math.random() * 0.12));
+
+    if (e.kind !== 'dummy') {
+      e.hp = Math.max(0, e.hp - dmg); e.lastHit=time;
+    }
+    e.hurtTimer = 0.16;
+    lastTarget = e;
+    targetFade = 3.5;
+
+    // Combo & Awakening charge
+    combo++;
+    if (combo > maxCombo) maxCombo = combo;
+    comboTimer = 2.8;
+    if (!isAwaken && e.kind!=='dummy') {
+      player.awaken = Math.min(player.maxAwaken, player.awaken + (heavy ? 5 : 2.3));
+      player.mp = Math.min(player.maxMp, player.mp + 2.5);
+    }
+
+    // Hit-stop & SFX
+    if (!isAwaken) {
+      hitStop = Math.max(hitStop, heavy ? .074 : crit ? .044 : .024);
+      SFX.hit(crit,heavy);
+      triggerShake(heavy ? 6.5 : 2.8, heavy ? 0.15 : 0.08);
+    }
+
+    contact(e,heavy,crit);
+    addDamageNumber(e.x, e.y, e.z, dmg, crit, isAwaken);
+    spawnParticles(e.x, e.y, e.z + 58, crit ? '#ffe066' : '#ff5242', crit ? 11 : 7, 240);
+
+    // Knockback & juggle physics (respects superArmor & dummy)
+    if(launcher){e.superArmor=false;e.vy=0;}
+    if (launcher || (e.kind !== 'dummy' && ((!e.superArmor && !(e.isBoss && e.aiCd<.32)) || isAwaken))) {
+      const resist = e.isBoss ? (launcher?.68:.24) : 1.0;
+      e.vx = e.kind==='dummy'?0:kbX * resist;
+      if (launchZ > 0) {
+        e.vz = launcher?launchZ*resist:Math.min(700,Math.max(e.vz * .32 + launchZ * resist, launchZ * resist));
+      } else if (e.z > 5) {
+        // Air juggle sustain!
+        e.vz = Math.max(e.vz, 220);
+      }
+      e.state = 'hurt';
+      e.stateTimer = e.isBoss ? 0.12 : 0.34;
+    }
+
+    if (e.kind !== 'dummy' && e.hp <= 0 && e.state !== 'dead') {
+      e.state = 'dead';
+      e.deadTimer = 0.55;
+      e.vx = (kbX || player.facing * 200) * 1.1;
+      e.vz = Math.max(e.vz, 320);
+      totalKills++;
+      dropGear(e);
+      spawnParticles(e.x, e.y, e.z + 50, '#ff3355', 18, 300);
+      checkRoomClear();
+    }
+  }
+
+  function checkRoomClear() {
+    const room = rooms[roomIndex];
+    if (room.cleared) return;
+    const alive = room.enemies.filter(e => e.kind !== 'dummy' && e.state !== 'dead');
+    if (alive.length === 0) {
+      room.cleared = true;
+      SFX.roomClear();
+      renderMinimap();
+      if (roomIndex === rooms.length - 1) {
+        stageCleared = true;
+        clearDelay=1.1;
+      } else {
+        showBanner('ROOM CLEAR!', '右側傳送門已開啟 — 前往下一區域 ▶', 2.2);
+      }
+    }
+  }
+
+  function showStageClear() {
+    collect(true);
+    document.querySelector('#rewards').textContent='本次取得 '+collected.length+' 件裝備　'+collected.slice(-3).map(itemName).join(' · ');
+    const sec = (time-runStartTime).toFixed(1);
+    const rank = maxCombo >= 45 ? 'SSS' : maxCombo >= 28 ? 'SS' : maxCombo >= 15 ? 'S' : 'A';
+    document.getElementById('clear-rank').textContent = rank;
+    document.getElementById('clear-combo').textContent = `${maxCombo} HIT`;
+    document.getElementById('clear-time').textContent = `${sec}s`;
+    clearModal.classList.add('open');
+  }
+
+  // ── UPDATE LOOP ───────────────────────────────────────────
+  function update(dt) {
+    input.pollGamepad();
+
+    // Update gamepad/keyboard badge
+    if (input.gamepadConnected) {
+      ctrlBadge.textContent = '🎮 手把已連線';
+      ctrlBadge.classList.add('gamepad');
+    } else {
+      ctrlBadge.textContent = '⌨️ 鍵盤模式 (支援手把)';
+      ctrlBadge.classList.remove('gamepad');
+    }
+
+    const act = input.getActions(player.facing);
+
+    if(bag.classList.contains('open') || clearModal.classList.contains('open')){input.endFrame();return;}
+    if (act.toggleMoves && gameStarted && !stageCleared) {
+      paused = !paused;
+      moveModal.classList.toggle('open', paused);
+    }
+
+    if (act.refillDebug && gameStarted) {
+      player.hp = player.maxHp;
+      player.mp = player.maxMp;
+      player.awaken = player.maxAwaken;
+      Object.keys(player.cds).forEach(k => player.cds[k] = 0);
+      input.pushFeed('⚡ 測試充能：HP / MP / 覺醒 100%！', true);
+    }
+
+    if (!gameStarted || paused) {
+      input.endFrame();
+      return;
+    }
+
+    if(stageCleared){
+      if(!awakening.active)clearDelay-=dt;
+      if(clearDelay<=0){showStageClear();input.endFrame();return;}
+    }else time += dt;
+    if(!awakening.active)collect(false);
+    for(let i=impacts.length-1;i>=0;i--)if((impacts[i].age+=dt)>.23)impacts.splice(i,1);
+    if (bannerTimer > 0) bannerTimer -= dt;
+    if (shakeTime > 0) shakeTime -= dt;
+    if (comboTimer > 0) {
+      comboTimer -= dt;
+      if (comboTimer <= 0) combo = 0;
+    }
+    if (targetFade > 0) targetFade -= dt;
+
+    // Awakening Cut-in freezes world briefly
+    if (awakening.active) {
+      updateAwakening(dt);
+      if (awakening.phase === 'cutin') {
+        input.endFrame();
+        return;
+      }
+    }
+
+    if (hitStop > 0) {
+      if(act.attack && player.state==='attack' && player.comboStep && player.z===0)player.comboQueued=true;
+      if((act.command || act.backstep) && !player.airUsed)player.buffer={command:act.command,backstep:act.backstep};
+      hitStop = Math.max(0, hitStop-dt);
+      input.endFrame();
+      return;
+    }
+
+    player.lock=Math.max(0,player.lock-dt);
+    if(player.buffer&&!player.lock){Object.assign(act,player.buffer);player.buffer=null}
+    // Cooldowns & natural MP regen
+    Object.keys(player.cds).forEach(k => {
+      if (player.cds[k] > 0) player.cds[k] = Math.max(0, player.cds[k] - dt);
+    });
+    player.mp = Math.min(player.maxMp, player.mp + 7.5 * dt);
+    if (player.invuln > 0) player.invuln -= dt;
+
+    // ── Player Controls & State Machine ─────────────────────
+    const canAct = !stageCleared && !awakening.active && player.state !== 'hurt' && player.state !== 'skill_flurry';
+
+    // Backstep cancel (classic DNF!)
+    if (act.backstep && canAct && player.state !== 'backstep' && player.z===0) {
+      player.state = 'backstep';
+      player.stateTimer = 0.25;
+      player.frame = FRAME.GUARD;
+      player.vx = -player.facing * 430;
+      player.vz = Math.max(player.vz, 240);
+      player.invuln = 0.28;
+      player.activeHitbox = null; player.startup=0;player.swing=null;
+      SFX.dash();
+      addAfterimage('rgba(110, 190, 255, 0.5)');
+      input.pushFeed('↓+C 後跳閃避');
+    } else if (act.command && canAct && player.state !== 'backstep') {
+      triggerSkill(act.command.type, act.command.label);
+    } else if (act.jump && canAct && player.jumpsLeft > 0 && player.state !== 'skill' && !player.lock) {
+      player.vz = player.jumpsLeft === 2 ? 730 : 660;
+      player.jumpsLeft--;
+      player.state = 'jump';
+      player.frame = FRAME.JUMP;
+      player.activeHitbox = null; player.startup=0;player.swing=null;
+      SFX.jump();
+      if (player.jumpsLeft === 0) {
+        shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 54, color: '#ffe07d', life: 0.22, maxLife: 0.22 });
+        input.pushFeed('空中 C 飛翔聖印・二段跳');
+      }
+    } else if (act.attack && canAct && player.state !== 'skill' && player.state !== 'backstep') {
+      startNormalAttack(act);
+    }
+
+    // State updates
+    if (player.state === 'skill_flurry') {
+      player.stateTimer -= dt;
+      const close=rooms[roomIndex].enemies.some(e=>e.kind!=='dummy'&&e.hp>0&&Math.abs(e.x-player.x)<98&&Math.abs(e.y-player.y)<62);
+      player.vx = player.facing * (close?235:640);
+      if (Math.random() < 0.55) addAfterimage('rgba(255, 70, 55, 0.48)');
+      const tickStep = Math.floor((0.48 - player.stateTimer) / 0.075);
+      if (tickStep > player.flurryHits) {
+        player.flurryHits = tickStep;
+        player.frame = tickStep % 2 === 0 ? FRAME.ATK1 : FRAME.ATK2;
+        SFX.slash(1.15 + tickStep * 0.08);
+        slashes.push({ x: player.x + player.facing * 32, y: player.y, z: 60, facing: player.facing, type: tickStep % 2 === 0 ? 'cross' : 'arc', life: 0.14, maxLife: 0.14, color: '#ff7744' });
+        rooms[roomIndex].enemies.forEach(e => {
+          if (e.state === 'dead') return;
+          if (Math.abs(e.x - player.x) < 120 && Math.abs(e.y - player.y) < 62) {
+            hitEnemy(e, 58, player.facing * 120, 120, tickStep >= 5);
+          }
+        });
+      }
+      if (player.stateTimer <= 0) {
+        player.state = 'idle';
+        player.vx *= 0.3;
+      }
+    } else if (player.state === 'attack' || player.state === 'skill' || player.state === 'backstep' || player.state === 'hurt') {
+      player.stateTimer -= dt;
+      player.vx *= Math.pow(0.06, dt);
+      player.vy = 0;
+
+      // Active melee hitbox check
+      if(player.startup>0){
+        player.startup-=dt;
+        if(player.startup<=0 && player.swing){
+          strikeContact();
+        }
+      }
+      if (player.activeHitbox && !(player.startup>0) && player.stateTimer>(player.activeHitbox.until??.04)) {
+        const hb = player.activeHitbox;
+        rooms[roomIndex].enemies.forEach(e => {
+          if (e.state === 'dead' || player.hitIds.has(e.id)) return;
+          const dx = (e.x - player.x) * player.facing;
+          const dy = Math.abs(e.y - player.y);
+          const dz = Math.abs(e.z - player.z);
+          if (dx > -28 && dx < hb.rx + e.w * 0.5 && dy < hb.ry && dz < (player.z>0?145:125)) {
+            player.hitIds.add(e.id);
+            if(hb.breakArmor)e.superArmor=false;
+            hitEnemy(e, hb.dmg, player.facing * hb.kb, hb.launch, hb.heavy,false,hb.launcher);
+          }
+        });
+      }
+
+      if (player.stateTimer <= 0 && !(player.comboQueued && player.lock>0)) {
+        player.activeHitbox = null; player.startup=0;player.swing=null;
+        if (player.state === 'attack' && player.comboQueued && player.comboStep > 0 && player.comboStep < styles[player.attackStyle].moves.length && player.z===0 && !player.lock) {
+          execComboStep(player.comboStep + 1);
+        } else {
+          player.state = player.z > 2 ? 'jump' : 'idle';
+          player.comboStep = 0;
+          player.comboQueued = false;
+        }
+      }
+    } else if (!awakening.active) {
+      // Free movement (walk / dash / air control)
+      const isDash = act.dashing && player.z <= 2;
+      const spdX = isDash ? 440 : 255;
+      const spdY = isDash ? 210 : 175;
+      player.vx = act.mx * spdX;
+      player.vy = act.my * spdY;
+      if (act.mx !== 0) player.facing = act.mx > 0 ? 1 : -1;
+
+      if (player.z > 2) {
+        player.state = 'jump';
+        player.frame = FRAME.JUMP;
+      } else if (act.mx !== 0 || act.my !== 0) {
+        player.state = isDash ? 'dash' : 'walk';
+        player.animTimer += dt*(isDash?15:11);
+        player.frame=(isDash?[4,13,3,14]:[2,13,3,14])[Math.floor(player.animTimer)%4];
+        if(isDash&&Math.random()<.3)addAfterimage();
+        if(Math.floor(player.animTimer/2)!==player.foot){player.foot=Math.floor(player.animTimer/2);SFX.step()}
+
+      } else {
+        player.state = 'idle';
+        player.frame = FRAME.IDLE;
+      }
+    }
+
+    // Physics integration for player
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+    player.z += player.vz * dt;
+    if (player.z > 0 || player.vz > 0) {
+      player.vz -= GRAVITY * dt;
+    }
+    if (player.z <= 0) {
+      player.z = 0;
+      player.vz = 0;
+      player.jumpsLeft = 2;player.airUsed=false;
+      if (player.state === 'jump') player.state = 'idle';
+    }
+
+    player.x = Math.max(46, Math.min(ROOM_W - 46, player.x));
+    player.y=onPath(roomIndex,player.x,player.y);
+
+    // Room Portal Gate transition
+    const room = rooms[roomIndex];
+    if (!awakening.active && room.cleared && roomIndex < rooms.length - 1 && player.x > ROOM_W - 72 && Math.abs(player.y - 420) < 95) {
+      enterRoom(roomIndex + 1, true);
+      input.endFrame();
+      return;
+    }
+    if (!awakening.active && !stageCleared && roomIndex > 0 && player.x < 68 && Math.abs(player.y - 420) < 95 && act.mx < 0) {
+      enterRoom(roomIndex - 1, false);
+      input.endFrame();
+      return;
+    }
+
+    // Smooth camera follow
+    const targetCam = Math.max(0, Math.min(ROOM_W - W, player.x - W * 0.42));
+    if(!awakening.active)camX += (targetCam - camX) * Math.min(1, dt * 8);
+
+    // ── Projectiles Update ──────────────────────────────────
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+
+      if (p.kind === 'zatte_knife') {
+        let exploded = false;
+        room.enemies.forEach(e => {
+          if (exploded || e.state === 'dead') return;
+          if (Math.abs(e.x - p.x) < 42 + e.w * 0.4 && Math.abs(e.y - p.y) < 44 && Math.abs(e.z + 55 - p.z) < 75) {
+            exploded = true;
+            SFX.explode();
+            triggerShake(5, 0.12);
+            shockwaves.push({ x: p.x, y: p.y, r: 10, maxR: 88, color: '#ff8c2b', life: 0.22, maxLife: 0.22 });
+            spawnParticles(p.x, p.y, p.z, '#ffaa33', 14, 290);
+            // AoE explosion
+            room.enemies.forEach(e2 => {
+              if (e2.state === 'dead') return;
+              if (Math.abs(e2.x - p.x) < 95 && Math.abs(e2.y - p.y) < 70) {
+                hitEnemy(e2, p.dmg, Math.sign(p.vx) * 160, 230, true);
+              }
+            });
+          }
+        });
+        if (exploded || p.life <= 0) projectiles.splice(i, 1);
+      } else if (p.kind === 'vortex_blades') {
+        p.rot += dt * 16;
+        p.vx *= Math.pow(0.35, dt);
+        p.tick -= dt;
+        if (p.tick <= 0) {
+          p.tick = 0.14;
+          SFX.slash(1.5);
+          room.enemies.forEach(e => {
+            if (e.state === 'dead') return;
+            if (Math.abs(e.x - p.x) < 115 && Math.abs(e.y - p.y) < 72) {
+              // Gentle pull inward!
+              if (e.kind !== 'dummy' && !e.isBoss) {
+                e.x += (p.x - e.x) * 0.18;
+              }
+              hitEnemy(e, p.dmg, Math.sign(p.x - e.x) * 30, 160, false);
+            }
+          });
+        }
+        if (p.life <= 0) projectiles.splice(i, 1);
+      } else if (p.owner === 'enemy') {
+        if (!stageCleared && player.invuln <= 0 && Math.abs(player.x - p.x) < 38 && Math.abs(player.y - p.y) < 38 && player.z < 75) {
+          damagePlayer(p.dmg, Math.sign(p.vx));
+          projectiles.splice(i, 1);
+          continue;
+        }
+        if (p.life <= 0) projectiles.splice(i, 1);
+      }
+    }
+
+    // ── Enemies AI & Physics ────────────────────────────────
+    room.enemies.forEach(e => {
+      if (e.hurtTimer > 0) e.hurtTimer -= dt;
+
+      if (e.state === 'dead') {
+        e.deadTimer -= dt;
+        e.x += e.vx * dt;
+        e.z += e.vz * dt;
+        if (e.z > 0 || e.vz > 0) e.vz -= GRAVITY * dt;
+        if (e.z < 0) { e.z = 0; e.vz = 0; e.vx *= 0.5; }
+        return;
+      }
+
+      if(e.kind==='dummy'&&e.state!=='hurt')return;
+
+      // Gravity & knockback
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.z += e.vz * dt;
+      if (e.z > 0 || e.vz > 0) e.vz -= GRAVITY * dt;
+      if (e.z <= 0) {
+        e.z = 0;
+        e.vz = 0;
+        e.vx *= Math.pow(0.05, dt);
+      }
+      e.x = Math.max(60, Math.min(ROOM_W - 60, e.x));
+      e.y=onPath(roomIndex,e.x,e.y);
+
+      if (e.state === 'hurt') {
+        e.stateTimer -= dt;
+        if (e.stateTimer<=0 && e.z===0)e.state='idle';
+        return;
+      }
+
+      const dx = player.x - e.x;
+      const dy = player.y - e.y;
+      const dist = Math.hypot(dx, dy);
+      if(e.isBoss && time-e.lastHit>3.5 && e.hp<e.maxHp && time>(e.regenAt||0)){
+        e.regenAt=time+.75;e.hp=Math.min(e.maxHp,e.hp+38);
+        spawnParticles(e.x,e.y,78,'#94ffa8',12,95);
+        input.pushFeed('十五號再生 +38');
+      }
+
+      if (e.state === 'windup') {
+        e.vx = 0; e.vy = 0;
+        e.stateTimer -= dt;
+        if (e.stateTimer <= 0) {
+          e.state = 'attack';
+          e.stateTimer = e.isBoss ? 0.42 : 0.28;
+          e.didHit = false;
+          if(e.kind==='faerie'){ e.vx=e.facing*240; SFX.dash() }
+          if(e.kind==='miner')SFX.heavySlash();
+          if (e.kind === 'caster') {
+            const ang = Math.atan2(dy, dx);
+            projectiles.push({
+              owner: 'enemy', kind: 'blight_orb',
+              x: e.x + e.facing * 24, y: e.y, z: 58,
+              vx: Math.cos(ang) * 390, vy: Math.sin(ang) * 140,
+              dmg: e.atk, life: 2.2,
+            });
+          } else if (e.spitting) {
+            e.spitAt=time+5; SFX.explode();
+            [-0.25, 0, 0.25].forEach(off => {
+              const ang = Math.atan2(dy, dx) + off;
+              projectiles.push({
+                owner: 'enemy', kind: 'acid',
+                x: e.x + e.facing * 40, y: e.y, z: 75,
+                vx: Math.cos(ang) * 430, vy: Math.sin(ang) * 150,
+                dmg: 85, life: 2.4,
+              });
+            });
+          }
+        }
+        return;
+      }
+
+      if (e.state === 'attack') {
+        e.stateTimer -= dt;
+        if (!e.didHit && !e.spitting && e.kind !== 'caster') {
+          const reach = e.isBoss ? 176 : e.kind === 'miner' ? 95 : 92;
+          if (Math.abs(dx) < reach && Math.abs(dy) < 52 && player.z < 85 && player.invuln <= 0) {
+            e.didHit = true;
+            damagePlayer(e.atk, Math.sign(dx || e.facing));
+          }
+        }
+        if (e.stateTimer <= 0) {
+          e.state = 'idle';
+          e.superArmor = false;
+          e.aiCd = e.isBoss ? 1.15 : 1.35 + Math.random() * 0.7;
+        }
+        return;
+      }
+
+      // Approach or initiate attack
+      e.facing = dx >= 0 ? 1 : -1;
+      e.aiCd -= dt;
+      const atkRange = e.kind === 'caster' ? 420 : e.isBoss ? 165 : 88;
+
+      if ((dist < atkRange && Math.abs(dy) < 42 || e.isBoss && dist>230 && dist<580 && time>(e.spitAt||0)) && e.aiCd <= 0) {
+        e.state = 'windup';
+        e.spitting=e.isBoss && dist>230;
+        e.stateTimer = e.isBoss ? 0.67 : e.kind === 'miner' ? 0.52 : 0.36;
+        e.superArmor = e.isBoss || e.kind === 'miner';
+        e.vx = 0; e.vy = 0;
+      } else if (dist > atkRange * 0.85 || Math.abs(dy) > 36) {
+        e.state = 'walk';
+        const d = Math.max(1, dist);
+        e.vx = (dx / d) * e.speed;
+        e.vy = (dy / d) * e.speed * 0.72;
+      } else {
+        e.state = 'idle';
+        e.vx = 0; e.vy = 0;
+      }
+    });
+
+    // Clean up dead enemies
+    room.enemies = room.enemies.filter(e => !(e.state === 'dead' && e.deadTimer <= 0));
+
+    // Update VFX pools
+    for (let i = slashes.length - 1; i >= 0; i--) {
+      slashes[i].life -= dt;
+      if (slashes[i].life <= 0) slashes.splice(i, 1);
+    }
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const s = shockwaves[i];
+      s.life -= dt;
+      s.r = s.maxR * (1 - s.life / s.maxLife);
+      if (s.life <= 0) shockwaves.splice(i, 1);
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z = Math.max(0, p.z + p.vz * dt);
+      p.vz -= 980 * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floatNums.length - 1; i >= 0; i--) {
+      const f = floatNums[i];
+      f.life -= dt;
+      f.z += 52 * dt;
+      if (f.life <= 0) floatNums.splice(i, 1);
+    }
+    for (let i = afterimages.length - 1; i >= 0; i--) {
+      afterimages[i].life -= dt;
+      if (afterimages[i].life <= 0) afterimages.splice(i, 1);
+    }
+
+    updateHudDOM();
+    input.endFrame();
+  }
+
+  function damagePlayer(dmg, dir) {
+    player.hp = Math.max(1, player.hp - Math.round(dmg*(1-bonus(1)/100)));
+    player.invuln = 0.75;
+    player.state = 'hurt';
+    player.stateTimer = 0.24;
+    player.frame = FRAME.GUARD;
+    player.vx = dir * 240;
+    player.activeHitbox = null; player.startup=0;player.swing=null;
+    SFX.playerHurt();
+    triggerShake(7, 0.18);
+    spawnParticles(player.x, player.y, player.z + 60, '#ff3838', 10, 220);
+    if (player.hp <= 1) {
+      // Penal Hero Resurrection lore! ("懲罰勇者不死身強制復活")
+      player.hp = Math.round(player.maxHp * 0.55);
+      showBanner('懲罰勇者強制復活', '「連死都不被允許——繼續戰鬥！」', 1.6);
+    }
+  }
+
+  // ── HUD DOM SYNC ──────────────────────────────────────────
+  function renderMinimap() {
+    const t = Art.ROOM_THEMES[roomIndex];
+    roomTitleEl.textContent = t.name;
+    minimapEl.innerHTML = '';
+    rooms.forEach((r, idx) => {
+      if (idx > 0) {
+        const link = document.createElement('div');
+        link.className = 'mm-link' + (rooms[idx - 1].cleared ? ' open' : '');
+        minimapEl.appendChild(link);
+      }
+      const node = document.createElement('div');
+      node.className = 'mm-node' +
+        (idx === rooms.length - 1 ? ' boss-node' : '') +
+        (r.cleared ? ' cleared' : '') +
+        (idx === roomIndex ? ' current' : '');
+      node.textContent = idx === rooms.length - 1 ? 'BOSS' : `${idx + 1}`;
+      minimapEl.appendChild(node);
+    });
+  }
+
+  const BAR_COLORS = ['#e03636', '#e88224', '#e0c62b', '#41b853', '#3588e0'];
+
+  function updateHudDOM() {
+    hpFill.style.width = `${(player.hp / player.maxHp) * 100}%`;
+    hpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+    mpFill.style.width = `${(player.mp / player.maxMp) * 100}%`;
+    mpText.textContent = `${Math.floor(player.mp)} / ${player.maxMp}`;
+    awkFill.style.width = `${(player.awaken / player.maxAwaken) * 100}%`;
+    awkFill.classList.toggle('ready', player.awaken >= player.maxAwaken);
+    awkText.textContent = player.awaken >= player.maxAwaken ? 'READY! 泰奧莉塔' : `${Math.floor(player.awaken)}%`;
+
+    // Target / Boss stacked DNF HP bar
+    if (lastTarget && targetFade > 0 && lastTarget.state !== 'dead') {
+      targetHud.classList.add('visible');
+      targetBox.classList.toggle('boss', lastTarget.isBoss);
+      targetName.textContent = lastTarget.name;
+      if (lastTarget.kind === 'dummy') {
+        targetBars.textContent = '∞ 測試用';
+        targetUnder.style.background = '#2b221e';
+        targetTop.style.background = '#d9a441';
+        targetTop.style.width = '100%';
+      } else {
+        const perBar = lastTarget.maxHp / lastTarget.bars;
+        const remainBars = Math.max(1, Math.ceil(lastTarget.hp / perBar));
+        const curPct = ((lastTarget.hp - (remainBars - 1) * perBar) / perBar) * 100;
+        targetBars.textContent = `x${remainBars}`;
+        targetTop.style.background = BAR_COLORS[(remainBars - 1) % BAR_COLORS.length];
+        targetTop.style.width = `${Math.max(0, Math.min(100, curPct))}%`;
+        targetUnder.style.background = remainBars > 1 ? BAR_COLORS[(remainBars - 2) % BAR_COLORS.length] : '#181014';
+      }
+    } else {
+      targetHud.classList.remove('visible');
+    }
+
+    // Combo panel
+    if (combo >= 2) {
+      comboPanel.classList.add('active');
+      comboCountEl.innerHTML = `<span>${combo}</span> HIT`;
+      comboRankEl.textContent =
+        combo >= 40 ? 'SSS' : combo >= 26 ? 'SS' : combo >= 16 ? 'S' :
+        combo >= 10 ? 'A' : combo >= 6 ? 'B' : combo >= 3 ? 'C' : 'D';
+    } else {
+      comboPanel.classList.remove('active');
+    }
+
+    // Skill bar cooldowns
+    Object.entries(SKILL_META).forEach(([k, meta]) => {
+      const cd = player.cds[k];
+      const mask = meta.el.querySelector('.sk-cd-mask');
+      meta.el.classList.toggle('on-cd', cd > 0);
+      if (k === 'awaken') {
+        meta.el.classList.toggle('ready', player.awaken >= player.maxAwaken && cd <= 0);
+      }
+      if (cd > 0) mask.textContent = cd.toFixed(1);
+    });
+
+    // Live input command history
+    inputHistoryEl.innerHTML = input.feed.map(f =>
+      `<div class="in-chip${f.isSkill ? ' skill' : ''}">${f.text}</div>`
+    ).join('');
+  }
+
+  // ── RENDER LOOP ───────────────────────────────────────────
+  function render() {
+    ctx.save();
+    if (shakeTime > 0) {
+      ctx.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 2);
+    }
+
+    const room = rooms[roomIndex];
+    Art.drawRoomBackground(
+      ctx, roomIndex, W, H, camX, time,
+      room.cleared, roomIndex > 0, roomIndex < rooms.length - 1
+    );
+
+    if(!gameStarted){ctx.restore();return;}
+    drawRing(false);
+    drawDrops();
+    shockwaves.forEach(s => {
+      ctx.save();
+      ctx.translate(s.x - camX, s.y);
+      ctx.scale(1, 0.36);
+      ctx.strokeStyle = s.color;
+      ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, s.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Depth-sorted entities (Player + Enemies)
+    const drawList = [{ type: 'player', y: player.y }];
+    room.enemies.forEach(e => drawList.push({ type: 'enemy', y: e.y, e }));
+    drawList.sort((a, b) => a.y - b.y);
+
+    // Afterimages
+    afterimages.forEach(ai => {
+      drawXyloFrame(ai.x - camX, ai.y - ai.z, ai.facing, ai.frame, (ai.life / ai.maxLife) * 0.45, true);
+    });
+
+    drawList.forEach(item => {
+      if (item.type === 'player') drawPlayer();
+      else Art.drawEnemy(ctx, item.e, camX, time);
+    });
+
+    sparks();
+    // Slash arcs
+    slashes.forEach(s => drawSlashVFX(s));
+
+    // Projectiles
+    projectiles.forEach(p => {
+      const sx = p.x - camX;
+      const sy = p.y - p.z;
+      ctx.save();
+      ctx.translate(sx, sy);
+      if (p.kind === 'zatte_knife') {
+        ctx.rotate(p.rot);
+        ctx.shadowColor = '#ff7b24';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = '#ffe699';
+        ctx.beginPath();
+        ctx.moveTo(22, 0); ctx.lineTo(-10, -5); ctx.lineTo(-6, 0); ctx.lineTo(-10, 5);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ff4d1a';
+        ctx.fillRect(-16, -2, 8, 4);
+      } else if (p.kind === 'vortex_blades') {
+        ctx.rotate(p.rot);
+        for (let k = 0; k < 4; k++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.fillStyle = '#ffd97d';
+          ctx.beginPath();
+          ctx.moveTo(46, 0); ctx.lineTo(14, -7); ctx.lineTo(18, 0); ctx.lineTo(14, 7);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(255, 130, 50, 0.65)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.rotate(Math.atan2(p.vy,p.vx));
+        ctx.shadowColor=p.kind==='acid'?'#adff26':'#cc47ff';
+        ctx.shadowBlur=14;
+        if(p.kind==='acid'){
+          polygon(ctx,'M-42 0 Q12 -24 14 0 Q12 22 -42 0Z','#a3dc18','#49651b');
+          ctx.fillStyle='#ffffbd';ctx.beginPath();ctx.arc(1,-3,5,0,Math.PI*2);ctx.fill();
+        }else{
+          polygon(ctx,'M-27 0L-10 -12L21 0L-10 12Z','#9834e4','#fc9cff');
+          polygon(ctx,'M-16 0L-9 -7L21 0Z','#fff1ff',null);
+        }
+      }
+      ctx.restore();
+    });
+
+    drawRing(true);
+    // Particles
+    particles.forEach(p => {
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillRect(p.x - camX - p.size / 2, p.y - p.z - p.size / 2, p.size, p.size);
+    });
+    ctx.globalAlpha = 1;
+
+    // Floating DNF Damage Numbers
+    floatNums.forEach(f => {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (f.life / f.maxLife) * 1.6);
+      ctx.textAlign = 'center';
+      ctx.font = f.isAwaken
+        ? '900 24px "Noto Sans TC", sans-serif'
+        : f.crit ? '900 25px "Noto Sans TC", sans-serif' : '800 19px "Noto Sans TC", sans-serif';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#14080a';
+      ctx.fillStyle = f.isAwaken ? '#ffe470' : f.crit ? '#ff8c2b' : '#ffffff';
+      const label = f.crit && !f.isAwaken ? `${f.text}!` : f.text;
+      ctx.strokeText(label, f.x - camX, f.y - f.z);
+      ctx.fillText(label, f.x - camX, f.y - f.z);
+      ctx.restore();
+    });
+
+    // Stage / Room announcement banner
+    if (bannerTimer > 0 && !awakening.active) {
+      const a = Math.min(1, bannerTimer * 2);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(12, 8, 14, 0.72)';
+      ctx.fillRect(W/2-205, 96, 410, 65);
+      ctx.strokeStyle = '#d9a441';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(W/2-205,96);ctx.lineTo(W/2+205,96);
+      ctx.moveTo(W/2-205,161);ctx.lineTo(W/2+205,161);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffe68c';
+      ctx.font = '900 28px "Noto Sans TC", sans-serif';
+      ctx.fillText(bannerText,W/2,125,398);
+      ctx.fillStyle = '#e0d3c0';
+      ctx.font = '700 14px "Noto Sans TC", sans-serif';
+      ctx.fillText(bannerSub,W/2,149,398);
+      ctx.restore();
+    }
+
+    // Awakening Cut-In Overlay (on top of everything!)
+    if (awakening.active && awakening.phase === 'cutin') {
+      Art.drawAwakeningCutIn(ctx, W, H, awakening.timer / 0.82, time);
+    }
+
+    ctx.restore();
+  }
+
+  function drawPlayer() {
+    const sx = player.x - camX;
+    const sy = player.y - player.z;
+
+    // Ground shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    const shScale = Math.max(0.45, 1 - player.z / 260);
+    ctx.beginPath();
+    ctx.ellipse(sx, player.y, 44 * shScale, 13 * shScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const alpha = player.invuln > 0 && Math.floor(time * 24) % 2 === 0 ? 0.65 : 1;
+    drawXyloFrame(sx, sy, player.facing, player.frame, alpha, false);
+  }
+
+  function drawXyloFrame(sx, sy, facing, frameIdx, alpha = 1, isGhost = false) {
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(sx, sy);
+    if (facing < 0) ctx.scale(-1, 1);
+
+    if (isGhost) {
+      ctx.filter = 'brightness(1.4) sepia(1) hue-rotate(-40deg) saturate(3)';
+    }
+
+    let i=Math.max(0,frameIdx-1);
+    if(!isGhost){
+      if(player.state==='hurt')i=15;
+      else if(player.startup>0)i=player.attackStyle===2?11:14;
+      else if(player.state==='attack' && player.stateTimer<.055)i=5;
+
+    }
+    const swinging=player.state==='attack'||(player.state==='skill'&&player.activeHitbox?.launcher);
+    if(awakening.active&&awakening.phase==='rush'&&!isGhost){
+      const u=unit((awakening.timer-ringStart)/slashPeriod%1);
+      for(let k=3;k>=1;k--){
+        ctx.save();ctx.globalAlpha=(4-k)*.105;
+        ctx.translate(-k*46*u,0);
+        fighter(ctx,i,.545,mode(),time);ctx.restore();
+      }
+    }
+    const progress=player.activeHitbox?1-(player.stateTimer-(player.activeHitbox.until??0))/.14:0;
+    fighter(ctx,i,.545,mode(),time,swinging?player.attackPhase:null,progress);
+
+    ctx.restore();
+  }
+
+  function drawSlashVFX(s) {
+    const p = 1 - s.life / s.maxLife;
+    ctx.save();
+    ctx.translate(s.x - camX, s.y - s.z);
+    if (s.facing < 0) ctx.scale(-1, 1);
+    ctx.globalAlpha = Math.max(0, 1 - p);
+    bladeTrail(s,p);
+
+    ctx.restore();
+  }
+
+  // ── UI BUTTON BINDINGS ────────────────────────────────────
+  document.getElementById('btn-start').addEventListener('click', () => {
+    gameStarted = true;
+    titleModal.classList.remove('open');
+    resetRun();
+  });
+
+  document.getElementById('btn-moves').addEventListener('click', () => {
+    if(stageCleared)return;
+    paused = true;
+    moveModal.classList.add('open');
+  });
+
+  document.getElementById('btn-close-moves').addEventListener('click', () => {
+    paused = false;
+    moveModal.classList.remove('open');
+  });
+
+  document.getElementById('btn-refill').addEventListener('click', () => {
+    player.hp = player.maxHp;
+    player.mp = player.maxMp;
+    player.awaken = player.maxAwaken;
+    Object.keys(player.cds).forEach(k => player.cds[k] = 0);
+    input.pushFeed('⚡ 測試充能：HP / MP / 覺醒 100%！', true);
+  });
+
+  document.getElementById('btn-mute').addEventListener('click', (e) => {
+    const m = SFX.toggleMute();
+    e.target.textContent = m ? '🔇 靜音' : '🔊 音效';
+  });
+
+  document.getElementById('btn-replay').addEventListener('click', () => {
+    resetRun();
+  });
+
+  // Clickable skill bar slots
+  Object.entries(SKILL_META).forEach(([k, meta]) => {
+    meta.el.addEventListener('click', () => {
+      if (!gameStarted || paused || stageCleared || bag.classList.contains('open')) return;
+      triggerSkill(k, meta.el.querySelector('.sk-name').textContent);
+    });
+  });
+
+  // Main 60fps loop
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if(archive.open)drawEntry(ts);else {update(dt); render();}
+    requestAnimationFrame(loop);
+  }
+
+  buildStage1Rooms();
+  renderMinimap();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
+

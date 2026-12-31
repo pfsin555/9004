@@ -1,0 +1,11 @@
+const fs=require('fs');
+const read=f=>fs.readFileSync(f,'utf8');
+const sets=['striker','fauna'];
+const files=['rooms','roads','pair','arms','breath','abyss',...sets.flatMap(set=>Array.from({length:16},(_,i)=>set+'/frames/frame-'+String(i).padStart(2,'0')))];
+const origins=sets.map(set=>JSON.parse(read('art/'+set+'/animation.json')).frames.map(f=>f.sheet_origin));
+const urls=files.map(f=>'data:image/png;base64,'+fs.readFileSync('art/'+f+'.png').toString('base64'));
+let game=read('game.template.html');
+for(const f of ['sprites.js','codex.js','gear.js','theme.css','effects.js','terrain.js','combat.js','awakening.js'])game=game.replace('/* '+f+' */',()=>read(f));
+game=game.replace('/* ORIGINS */ []',JSON.stringify(origins)).replace('/* ASSETS */ []',JSON.stringify(urls));
+for(const s of game.matchAll(/<script>([^]*?)<\/script>/g))new Function(s[1]);
+fs.writeFileSync('9004.html',game);
