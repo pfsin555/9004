@@ -1,7 +1,7 @@
 const fs=require('fs');
 const read=f=>fs.readFileSync(f,'utf8');
 const sets=['striker','fauna'];
-const files=['rooms','roads','pair','arms','breath','abyss',...sets.flatMap(set=>Array.from({length:16},(_,i)=>set+'/frames/frame-'+String(i).padStart(2,'0')))];
+const files=['rooms','roads','pair','arms','breath','abyss','techniques',...sets.flatMap(set=>Array.from({length:16},(_,i)=>set+'/frames/frame-'+String(i).padStart(2,'0')))];
 const origins=sets.map(set=>JSON.parse(read('art/'+set+'/animation.json')).frames.map(f=>f.sheet_origin));
 const urls=files.map(f=>'data:image/png;base64,'+fs.readFileSync('art/'+f+'.png').toString('base64'));
 let game=read('game.template.html');

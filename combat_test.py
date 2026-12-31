@@ -7,10 +7,11 @@ with sync_playwright() as p:
     errors=[]
     tab.on("pageerror",lambda e: errors.append(str(e)))
     html=Path('9004.html').read_text(encoding='utf8')
+    html=html.replace('master=ctx.createGain()', 'window.output=master=ctx.createGain()')
     start=html.index('  // Main 60fps loop')
     end=html.index('})();',start)
     html=html[:start]+"""
-    window.test={player,resetRun,enterRoom,mode,styles,render,gear,
+    window.test={swingPose,player,resetRun,enterRoom,mode,styles,render,gear,
        get enemies(){return rooms[roomIndex].enemies},get time(){return time},
        get frames(){return awakening},get over(){return stageCleared},
        step(){update(1/60)}};
@@ -25,22 +26,39 @@ with sync_playwright() as p:
       window.tap=code=>{for(const event of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(event,{code}))};
       window.clean=()=>{T.resetRun(); T.enemies.splice(0);};
     }""")
+    assert tab.evaluate("techniques.naturalWidth>0 && SFX.unlock().state==='running'")
+    energy=tab.evaluate("""async()=>{
+      const c=SFX.unlock(),meter=c.createAnalyser(),wave=new Float32Array(2048);
+      // Observe the actual post-mute signal without adding another speaker path.
+      window.output.connect(meter);
+      SFX.swing(2,true,.13);
+      await new Promise(resolve=>setTimeout(resolve,85));
+      meter.getFloatTimeDomainData(wave);
+      return Math.max(...wave.map(Math.abs));
+    }""")
+    assert 0<energy<1,energy
     for n,count in enumerate([5,4,2,3]):
         tab.evaluate('clean()')
         tab.keyboard.press('i')
         tab.locator('#rack button').nth(n).click()
         tab.keyboard.press('Escape')
         result=tab.evaluate("""()=>{
-          let starts=[],prev=0,p=test.player;
+          let starts=[],prev=0,p=test.player,angles=new Set();
           for(let i=0;i<180;i++){
             tap('KeyX');tick();
             if(p.comboStep!==prev&&p.comboStep)starts.push([p.comboStep,i]);
+            if(p.comboStep===1){
+              const pose=test.swingPose();
+              if(pose)angles.add(pose.angle);
+              test.render();
+            }
             prev=p.comboStep;
           }
-          return [test.mode(),test.styles[test.mode()].lock,starts]
+          return [test.mode(),test.styles[test.mode()].lock,starts,angles.size]
         }""")
         print(result)
-        mode,minimum,starts=result
+        mode,minimum,starts,angles=result
+        assert angles>=6
         assert mode==n and [v[0] for v in starts[:count]]==list(range(1,count+1))
         assert all((b[1]-a[1])/60>=minimum-1e-6 for a,b in zip(starts,starts[1:]))
     air=tab.evaluate("""()=>{
@@ -61,7 +79,7 @@ with sync_playwright() as p:
           test.enemies.splice(0,test.enemies.length,e);e.x=330;e.y=440;
           test.player.x=240;test.player.y=440;
           e.aiCd=10;tick(94);tap('KeyZ');let peak=0;
-          for(let i=0;i<69;i++){tick();peak=Math.max(peak,e.z);if(i===25)test.render()}
+          for(let i=0;i<69;i++){tick();peak=Math.max(peak,e.z);if(i===13)test.render()}
           return [peak,e.z]
         }""",boss)
         print('upper',boss,peak)

@@ -926,23 +926,23 @@ const assets = /* ASSETS */ [];
   <script>// Procedural Web Audio Arcade SFX Engine for Hero Unit 9004
 const SFX = (() => {
   let ctx = null;
-  let muted = false,bus,lastImpact=-1;
+  let muted = false,master,bus,lastImpact=-1;
 
   function ensure() {
     if (muted) return null;
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
-        ctx = new AC();bus=ctx.createDynamicsCompressor();
+        ctx = new AC({latencyHint:"interactive"});bus=ctx.createDynamicsCompressor();
         bus.threshold.value=-18;bus.ratio.value=5;bus.attack.value=.002;bus.release.value=.14;
-        bus.connect(ctx.destination);
+        master=ctx.createGain();bus.connect(master).connect(ctx.destination);
       }
     }
     if (ctx && ctx.state === 'suspended') ctx.resume();
     return ctx;
   }
 
-  function noiseBurst(duration, filterFreq, gainVal, q = 1.2) {
+  function noiseBurst(duration, filterFreq, gainVal, q = 1.2, rise=0) {
     const c = ensure();
     if (!c) return;
     const len = Math.floor(c.sampleRate * duration);
@@ -956,7 +956,8 @@ const SFX = (() => {
     flt.frequency.value=filterFreq;flt.frequency.exponentialRampToValueAtTime(filterFreq*.24,c.currentTime+duration);
     flt.Q.value = q;
     const g = c.createGain();
-    g.gain.setValueAtTime(gainVal, c.currentTime);
+    g.gain.setValueAtTime(rise?0:gainVal,c.currentTime);
+    if(rise)g.gain.linearRampToValueAtTime(gainVal,c.currentTime+rise);
     g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
     src.connect(flt).connect(g).connect(bus);
     src.start();
@@ -978,48 +979,41 @@ const SFX = (() => {
   }
 
   return {
+    unlock:ensure,
     toggleMute() {
       muted = !muted;
+      if(master)master.gain.setTargetAtTime(muted?0:1,ctx.currentTime,.005);
       return muted;
     },
-    slash(pitch = 1) {
-      noiseBurst(0.11, 1400 * pitch, 0.18, 0.9);
-      tone(520 * pitch, 140 * pitch, 0.09, 'triangle', 0.1);
+    swing(n,heavy,windup){
+      const rise=windup*.57,air=[5100,3050,1220,3950][n]*(.95+Math.random()*.1);
+      noiseBurst(rise+[.085,.15,.28,.13][n],air,heavy?.68:.51,[.66,.93,.55,1.65][n],rise);
+      noiseBurst(rise+.115,air*.32,.31,.72,rise*.53);
     },
-    heavySlash() {
-      noiseBurst(0.18, 900, 0.26, 0.7);
-      tone(280, 65, 0.16, 'sawtooth', 0.16);
-    },
+    slash(pitch=1){noiseBurst(.15/pitch,2600*pitch,.39,.85,.012)},
+    heavySlash(){noiseBurst(.23,950,.54,.66,.026)},
     pickup(){tone(1760,2330,.1,'sine',.075);noiseBurst(.08,4800,.12)},
     step(){noiseBurst(.09,660,.095,.7);tone(106,52,.07,'sine',.06)},
-    hit(crit = false,heavy=false) {
+    hit(crit = false,heavy=false,pitch=1) {
       const c=ensure();if(!c||c.currentTime-lastImpact<.025)return;
       lastImpact=c.currentTime;
-      tone(heavy?180:260,36,heavy?.26:.145,'sine',heavy?.39:.23);
-      noiseBurst(.055,3700,.37,.68);
-      if(heavy||crit)tone(1720,1350,.25,'sine',.08);
-      noiseBurst(0.08, crit ? 2200 : 950, crit ? 0.25 : 0.18, 1.1);
-      tone(crit ? 680 : 190, crit ? 220 : 55, 0.1, crit ? 'square' : 'sawtooth', crit ? 0.15 : 0.14);
+      const weight=heavy||crit,edge=(.94+Math.random()*.12)*pitch;
+      tone(weight?162:209,weight?39:57,weight?.21:.107,'sine',weight?.52:.34);
+      noiseBurst(.043,4850*edge,.79,.57);
+      noiseBurst(weight?.16:.088,weight?780:1380,.57,.69);
+      tone(2310*edge,1980*edge,weight?.19:.079,'sine',weight?.105:.048);
+      if(crit)tone(3470,3230,.245,'sine',.077);
     },
-    jump() {
-      tone(220, 560, 0.13, 'sine', 0.1);
-      noiseBurst(0.08, 1800, 0.08, 1.5);
+    jump(){noiseBurst(.135,1370,.23,.83,.016)},
+    dash(){noiseBurst(.19,1840,.47,.65,.027)},
+    knifeThrow(){noiseBurst(.13,5400,.45,1.7,.008)},
+    explode(){
+      noiseBurst(.37,630,.78,.58);
+      tone(140,34,.29,'sine',.43);
     },
-    dash() {
-      noiseBurst(0.12, 1100, 0.15, 0.8);
-      tone(320, 120, 0.1, 'triangle', 0.08);
-    },
-    knifeThrow() {
-      tone(1100, 380, 0.09, 'triangle', 0.11);
-      noiseBurst(0.07, 2600, 0.12, 2.0);
-    },
-    explode() {
-      noiseBurst(0.28, 320, 0.3, 0.6);
-      tone(140, 34, 0.26, 'sawtooth', 0.2);
-    },
-    shockwave() {
-      tone(190, 42, 0.3, 'sawtooth', 0.2);
-      noiseBurst(0.22, 520, 0.22, 0.8);
+    shockwave(){
+      tone(190,42,.35,'sine',.42);
+      noiseBurst(.31,1070,.65,.8);
     },
     awakenCutin() {
       tone(330, 880, 0.45, 'triangle', 0.18);
@@ -1901,7 +1895,7 @@ const Art = (() => {
     afterimages.push({
       x: player.x, y: player.y, z: player.z,
       facing: player.facing,
-      frame: player.frame,
+      frame: player.frame,pose:swingPose(),
       color,
       life: 0.22,
       maxLife: 0.22,
@@ -1945,7 +1939,8 @@ const Art = (() => {
       player.frame=FRAME.UPPER;
       player.vx=player.facing*105;
       player.vz=Math.min(player.vz,0);
-      player.attackStyle=mode();player.attackPhase='upper';player.startup=.055;
+      player.attackStyle=mode();player.attackPhase='upper';player.startup=player.windup=.055;player.swingDuration=player.stateTimer;
+      SFX.swing(mode(),true,.055);
       player.activeHitbox={rx:Math.max(126,styles[mode()].reach*.86),ry:64,dmg:88,kb:54,launch:865,heavy:true,launcher:true,until:.085};
       player.swing={type:'upper',heavy:true,n:mode()};
     } else if (type === 'knife') {
@@ -2055,7 +2050,7 @@ const Art = (() => {
     // Hit-stop & SFX
     if (!isAwaken) {
       hitStop = Math.max(hitStop, heavy ? .074 : crit ? .044 : .024);
-      SFX.hit(crit,heavy);
+      SFX.hit(crit,heavy,styles[mode()].pitch);
       triggerShake(heavy ? 6.5 : 2.8, heavy ? 0.15 : 0.08);
     }
 
@@ -2672,13 +2667,9 @@ const Art = (() => {
     shockwaves.forEach(s => {
       ctx.save();
       ctx.translate(s.x - camX, s.y);
-      ctx.scale(1, 0.36);
-      ctx.strokeStyle = s.color;
-      ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.arc(0, 0, s.r, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.globalAlpha=Math.max(0,s.life/s.maxLife);
+      const diameter=2*s.r;
+      effectTile(s.maxR===220?14:s.maxR===88?11:15,0,-diameter*.1,diameter,diameter*.59);
       ctx.restore();
     });
 
@@ -2689,7 +2680,7 @@ const Art = (() => {
 
     // Afterimages
     afterimages.forEach(ai => {
-      drawXyloFrame(ai.x - camX, ai.y - ai.z, ai.facing, ai.frame, (ai.life / ai.maxLife) * 0.45, true);
+      drawXyloFrame(ai.x - camX, ai.y - ai.z, ai.facing, ai.frame, (ai.life / ai.maxLife) * 0.45, true,ai.pose);
     });
 
     drawList.forEach(item => {
@@ -2708,27 +2699,11 @@ const Art = (() => {
       ctx.save();
       ctx.translate(sx, sy);
       if (p.kind === 'zatte_knife') {
-        ctx.rotate(p.rot);
-        ctx.shadowColor = '#ff7b24';
-        ctx.shadowBlur = 12;
-        ctx.fillStyle = '#ffe699';
-        ctx.beginPath();
-        ctx.moveTo(22, 0); ctx.lineTo(-10, -5); ctx.lineTo(-6, 0); ctx.lineTo(-10, 5);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#ff4d1a';
-        ctx.fillRect(-16, -2, 8, 4);
+        ctx.rotate(Math.atan2(p.vy||0,p.vx));
+        effectTile(12,-10,3,90,67);
       } else if (p.kind === 'vortex_blades') {
         ctx.rotate(p.rot);
-        for (let k = 0; k < 4; k++) {
-          ctx.rotate(Math.PI / 2);
-          ctx.fillStyle = '#ffd97d';
-          ctx.beginPath();
-          ctx.moveTo(46, 0); ctx.lineTo(14, -7); ctx.lineTo(18, 0); ctx.lineTo(14, 7);
-          ctx.closePath(); ctx.fill();
-        }
-        ctx.strokeStyle = 'rgba(255, 130, 50, 0.65)';
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.stroke();
+        effectTile(13,0,0,126);
       } else {
         ctx.rotate(Math.atan2(p.vy,p.vx));
         ctx.shadowColor=p.kind==='acid'?'#adff26':'#cc47ff';
@@ -2818,7 +2793,7 @@ const Art = (() => {
     drawXyloFrame(sx, sy, player.facing, player.frame, alpha, false);
   }
 
-  function drawXyloFrame(sx, sy, facing, frameIdx, alpha = 1, isGhost = false) {
+  function drawXyloFrame(sx, sy, facing, frameIdx, alpha = 1, isGhost = false, ghostPose=null) {
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -2830,13 +2805,9 @@ const Art = (() => {
     }
 
     let i=Math.max(0,frameIdx-1);
-    if(!isGhost){
-      if(player.state==='hurt')i=15;
-      else if(player.startup>0)i=player.attackStyle===2?11:14;
-      else if(player.state==='attack' && player.stateTimer<.055)i=5;
-
-    }
-    const swinging=player.state==='attack'||(player.state==='skill'&&player.activeHitbox?.launcher);
+    const pose=isGhost?ghostPose:swingPose();
+    if(pose){i=pose.i;ctx.translate(pose.shift,0)}
+    else if(!isGhost&&player.state==='hurt')i=15;
     if(awakening.active&&awakening.phase==='rush'&&!isGhost){
       const u=unit((awakening.timer-ringStart)/slashPeriod%1);
       for(let k=3;k>=1;k--){
@@ -2845,8 +2816,7 @@ const Art = (() => {
         fighter(ctx,i,.545,mode(),time);ctx.restore();
       }
     }
-    const progress=player.activeHitbox?1-(player.stateTimer-(player.activeHitbox.until??0))/.14:0;
-    fighter(ctx,i,.545,mode(),time,swinging?player.attackPhase:null,progress);
+    fighter(ctx,i,.545,mode(),time,pose);
 
     ctx.restore();
   }
@@ -2864,7 +2834,7 @@ const Art = (() => {
 
   // ── UI BUTTON BINDINGS ────────────────────────────────────
   document.getElementById('btn-start').addEventListener('click', () => {
-    gameStarted = true;
+    SFX.unlock();gameStarted = true;
     titleModal.classList.remove('open');
     resetRun();
   });

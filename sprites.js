@@ -1,4 +1,4 @@
-const [scenery,paving,pair,arms,breath,abyss,...frames]=assets.map(src=>Object.assign(new Image(),{src}));
+const [scenery,paving,pair,arms,breath,abyss,techniques,...frames]=assets.map(src=>Object.assign(new Image(),{src}));
 const [fighters,beasts]=[frames.slice(0,16),frames.slice(16)];
 const [bodyOrigins,beastOrigins]=/* ORIGINS */ [];
 const portrait=document.querySelector('#hero');
@@ -34,8 +34,10 @@ function weapon(c,n,angle,len=blades[n][6],atTip=false){
  c.drawImage(arms,x,y,w,h,left,-k*s,len,h*s);
  c.restore();
 }
-function fighter(c,i,s,n,t=0,phase=null,progress=0){
+function fighter(c,i,s,n,t=0,pose=null){
  c.save();
+ const build=.87;
+ c.scale(build,1);
  let sprite,sourceX,sourceY,x,y,hx,hy,angle,scale=s;
  if(i===0){
    // 6 painted keys, then reverse to return smoothly to the low shoulder pose.
@@ -48,16 +50,12 @@ function fighter(c,i,s,n,t=0,phase=null,progress=0){
    [x,y,hx,hy,angle]=joints[i];sprite=fighters[i];
    const [ox,oy]=bodyOrigins[i];sourceX=-ox;sourceY=-oy;
    c.drawImage(sprite,(ox-x)*s,(oy-y)*s,sprite.width*s,sprite.height*s);
-   if(phase&&i!==14&&i!==5){
-     const f=Math.max(0,Math.min(1,progress));
-     if(phase==='thrust')angle=-.075+.12*f;
-     else if(phase==='upper')angle=.12-1.36*f;
-     else if(phase==='down')angle=-.97+1.32*f;
-     else angle=-.72+1.04*f;
-   }else if(n>=2&&angle>0&&angle<1)angle*=.48;
+   if(pose)angle=pose.angle;
+   else if(n>=2&&angle>0&&angle<1)angle*=.48;
  }
  c.translate((hx-x)*scale,(hy-y)*scale);
- weapon(c,n,angle,blades[n][6]*s/.545);
+ c.save();c.scale(1/build,1);
+ weapon(c,n,angle,blades[n][6]*s/.545);c.restore();
  // Restore the gripping fingers in front of the handle.
  const radius=i?10:17;
  c.beginPath();c.arc(0,0,radius*scale,0,Math.PI*2);c.clip();

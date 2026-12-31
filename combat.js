@@ -44,15 +44,16 @@ function beginStrike(step,move,label){
  const duration=Math.max(dur,style.lock);
  player.hitIds.clear();
  Object.assign(player,{state:'attack',comboStep:step,comboQueued:false,frame:pose,stateTimer:duration,
-  startup:windup,lock:style.lock,attackStyle:n,attackPhase:type,vx:player.facing*velocity,
+  swingDuration:duration,windup,startup:windup,lock:style.lock,attackStyle:n,attackPhase:type,vx:player.facing*velocity,
   activeHitbox:{rx:style.reach,ry:style.width,dmg,kb,launch,heavy,breakArmor:n===2&&step===2,
     until:duration-windup-(n===2?.165:.118)},swing:{type,heavy,n}});
+ SFX.swing(n,heavy,windup);
  input.pushFeed(label,heavy);
 }
 function strikeContact(){
  const {type,n,heavy}=player.swing;
  const style=styles[n],life=heavy?.19:.135;
- if(heavy)SFX.heavySlash();else SFX.slash(style.pitch);
+
  slashes.push({x:player.x+player.facing*20,y:player.y,z:player.z+76,facing:player.facing,
     type,life,maxLife:life,color:metal[n+1],reach:style.reach});
  player.swing=null;
@@ -66,4 +67,29 @@ function chooseWeapon(n){
 }
 function weaponLocked(){
  return !stageCleared && (player.z>0||player.lock>0||['attack','skill','skill_flurry','awaken'].includes(player.state));
+}
+
+// Signed phase: -1 at windup, 0 at contact, 1 at rest. Freeze during hit stop.
+function swingPose(){
+ if(player.state==='skill_flurry'){
+   const u=((.48-player.stateTimer)/.075)%1;
+   return {i:6,angle:(player.flurryHits%2?1:-1)*(.83*Math.sin((u-.5)*Math.PI)),shift:3};
+ }
+ if(!(player.state==='attack'||(player.state==='skill'&&player.activeHitbox?.launcher)))return null;
+ const {windup,swingDuration,stateTimer,attackPhase:type,attackStyle:n}=player;
+ const delta=swingDuration-stateTimer-windup;
+ const t=Math.min(1,delta/(delta<0?windup:swingDuration-windup));
+ const thrust=type==='thrust',up=type==='upper',down=type==='down';
+ const ease=x=>x*x*(3-2*x);
+ const ready=[.75,.52,.44,.29][n];
+ const [back,contact,finish]=thrust?[.26,-.06,.02]:
+    up?[.87,-.23,-1.45]:down?[-1.96,-.34,.55]:[-1.12,-.12,.63];
+ const follow=n===2?.43:thrust?.24:.34;
+ const angle=t<0?back+(contact-back)*(1+t)**2:
+   t<follow?contact+(finish-contact)*(1-(1-t/follow)**3):
+   finish+(ready-finish)*ease((t-follow)/(1-follow));
+ const i=t<-.29?(down?11:up?8:5):t>.79?5:
+    t<.09?6:up?9:down?7:thrust?6:player.frame-1;
+ const shift=(n===3?13:n===2?9:6)*(t<0?2*(1+t)**2-1:Math.cos(t*Math.PI*.5));
+ return {i,angle,shift};
 }
